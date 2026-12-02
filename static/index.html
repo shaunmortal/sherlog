@@ -1,0 +1,1881 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sherlog console</title>
+<meta name="description" content="Break a service in a simulated shop, guess the culprit, and watch an AI agent find it and prove it.">
+<!-- the preview a link gets when it is shared; the image needs an absolute address -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="Sherlog: an AI on-call investigator that has to prove its answer">
+<meta property="og:description" content="Break a service in a simulated shop, guess the culprit, and watch an AI agent find it and prove it.">
+<meta property="og:image" content="https://sherlog-jade.vercel.app/static/og.jpg">
+<meta property="og:image:alt" content="The Sherlog story page: the shop's eleven services in 3D, with cache, cart, checkout and frontend turning red as one slowdown spreads.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='13' cy='13' r='8' fill='none' stroke='%231a2ffb' stroke-width='3.5'/><path d='M19 19l8 8' stroke='%231a2ffb' stroke-width='4' stroke-linecap='square'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/shared.css">
+<style>
+  /* ---- accessibility: WCAG 2.2 AA ---- */
+  /* the shared tokens, retuned for this page so every text colour reaches 4.5:1 and every graphic 3:1 in both themes
+     (a plain :root rule only beats shared.css's light theme; its dark selectors are more specific) */
+  :root { --bad: #c4221a; --ok: #0b7342; --warn: #8f5500; --axis: #5c5f6e; --signal: #f03a2f; --edge: #7d8191; --accent-text: var(--accent); --guess: #3654c9; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --edge: #62667a; --accent-text: #7c89ff; --guess: #8fa2ff; } }
+  :root[data-theme="dark"] { --edge: #62667a; --accent-text: #7c89ff; --guess: #8fa2ff; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  main:focus { outline: none; }  /* the skip link's target; the ring would just frame the whole page */
+  .node:focus-visible rect.box { stroke: var(--accent); stroke-width: 3; }  /* SVG groups draw no outline everywhere */
+  /* the viewer's pause (WCAG 2.2.2): every looping animation holds still */
+  .still *, .still *::before, .still *::after { animation-play-state: paused !important; }
+
+  /* ---- top bar ---- */
+  .top { display: flex; align-items: stretch; border-bottom: 1px solid var(--line); min-height: 48px; }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 0 22px; border-right: 1px solid var(--line); font: 600 17px var(--mono); letter-spacing: .16em; color: inherit; text-decoration: none; }
+  .brand svg { width: 16px; height: 16px; }
+  .meta { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; padding: 8px 22px; font: 13px/17px var(--mono); }  /* a fixed line: the bar keeps its height when the font arrives */
+  .meta span { color: var(--muted); margin-right: 6px; }
+  .meta b { font-weight: 400; }
+  .views, .views [role="tablist"] { display: flex; }
+  .views { position: relative; }
+  .views button { border: 0; border-left: 1px solid var(--line); background: none; padding: 0 22px; font: 500 13px var(--mono); letter-spacing: .1em; color: var(--muted); transition: color var(--hover) var(--ease-quad); }
+  .views button:hover, .views button[aria-selected="true"] { color: var(--text); }
+  .ink { position: absolute; top: 0; left: 0; pointer-events: none; transition: transform .5s var(--ease-drawer), width .5s var(--ease-drawer); }
+  .views .ink { top: auto; bottom: 0; height: 2px; background: var(--text); }
+  .views .theme { padding: 0 18px; font-size: 15px; letter-spacing: 0; }
+  .meta-link { display: inline-flex; align-items: center; gap: .5ch; min-height: 24px; margin-left: 10px; color: var(--accent-text); text-underline-offset: 3px; }
+
+  /* ---- three columns ---- */
+  .layout { display: grid; grid-template-columns: 300px minmax(0, 1fr) 380px; min-height: calc(100vh - 49px); }
+  .col { min-width: 0; }
+  .col + .col { border-left: 1px solid var(--line); }
+  @media (max-width: 1180px) {
+    .layout { grid-template-columns: 300px minmax(0, 1fr); }
+    #right { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--line); }
+  }
+  @media (max-width: 760px) {
+    .layout { grid-template-columns: minmax(0, 1fr); }
+    .col + .col { border-left: 0; border-top: 1px solid var(--line); }
+    .meta { display: none; }
+    .brand { padding: 0 16px; border-right: 0; margin-right: auto; }
+    .views button { padding: 0 12px; font-size: 12px; }
+  }
+  @media (max-width: 440px) {  /* reflow: the top bar wraps onto two rows instead of scrolling sideways */
+    .top { flex-wrap: wrap; }
+    .brand { min-height: 48px; }
+    .views { flex: 1 0 100%; min-height: 48px; border-top: 1px solid var(--line); }
+    .views [role="tablist"], .views [role="tab"] { flex: 1; }
+    .views [role="tab"]:first-child { border-left: 0; }
+    .views button, .views .theme { padding: 0 8px; }  /* four tabs and the theme button share one phone-wide row */
+  }
+  @media (max-width: 420px) {
+    .wide { display: none; }  /* "YOUR DATA" would wrap: it reads "DATA" */
+    .views .theme { min-width: 44px; }  /* a whole touch target */
+  }
+  .pad { padding: 20px 22px; }
+  .label { margin: 0 0 12px; font: 500 12px var(--sans); letter-spacing: .11em; text-transform: uppercase; color: var(--muted); }
+  .sub { margin: 18px 0 8px; font: 500 12px var(--sans); letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+
+  /* ---- left: choices ---- */
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .grid.four { grid-template-columns: repeat(6, 1fr); gap: 4px; max-height: 420px; overflow-y: auto; padding: 4px; }  /* room for the focus ring */
+  .cell { border: 0; border-radius: var(--radius-sm); background: var(--card); box-shadow: var(--shadow); text-align: left; padding: 10px 14px; font: 14px var(--mono); min-width: 0; overflow-wrap: anywhere;
+    transition: background-color .4s ease, color .4s ease, transform .4s var(--ease-glide); }
+  .grid.four .cell { text-align: center; padding: 8px 4px; font-size: 13px; border-radius: 10px; }
+  .cell:hover:not(:disabled, [aria-pressed="true"], [aria-checked="true"]) { background: var(--sunk); }  /* a chosen cell keeps its ink when hovered */
+  .cell:is([aria-pressed="true"], [aria-checked="true"]) { background: var(--ink); color: var(--on-ink); }
+  .cell b { display: block; font: 600 13px var(--mono); letter-spacing: .07em; text-transform: uppercase; }
+  .cell small { display: block; font: 13px var(--sans); color: var(--muted); }
+  .cell:is([aria-pressed="true"], [aria-checked="true"]) small { color: inherit; opacity: .75; }
+  .desc { margin: 10px 0 0; font-size: 14px; color: var(--muted); min-height: 3em; }
+  #modelDesc { min-height: 0; }
+  .cell.wait { visibility: hidden; }  /* a blank cell holding a grid's place until the shop's data arrives */
+  .act { position: relative; isolation: isolate; overflow: hidden; margin-top: 18px; height: 52px; padding: 0 28px; border: 0; border-radius: var(--pill); background: var(--accent); color: var(--on-accent);
+    font: 500 14px var(--sans); letter-spacing: .03em; text-transform: uppercase; transition: color .4s ease, transform var(--hover) var(--ease-quad); }
+  .act::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--ink); transform: translateY(102%); transition: transform .5s var(--ease-snap); }
+  .act:hover:not(:disabled)::before { transform: none; }
+  .act:hover:not(:disabled) { color: var(--on-ink); }
+  .act:active:not(:disabled) { transform: scale(.98); }
+  .act.ghost { background: var(--card); color: var(--text); box-shadow: var(--shadow); }
+  /* beside the shop the Break button sits below the fold of a laptop, so it waits at the bottom of the screen on a
+     band of page colour; the scroll padding keeps a focused choice from hiding behind it */
+  .go-bar { display: flow-root; }
+  .phone-first { display: none; margin: 0 0 20px; }
+  @media (max-width: 760px) { .phone-first { display: block; } }
+  #realLab { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--line); }
+  @media (min-width: 761px) {
+    .go-bar:has(#go:not(:disabled)) { position: sticky; bottom: 0; z-index: 1; margin: 0 -22px; padding: 0 22px 16px; background: linear-gradient(transparent, var(--bg) 18px); }
+    html { scroll-padding-bottom: 84px; }
+  }
+  .hint { margin: 12px 0 0; font-size: 14px; color: var(--muted); }
+  .hint.first { margin: 0 0 14px; } .hint.flush { margin: 0; } .hint.near { margin: 6px 0 0; }
+  .status { margin: 0; padding: 14px 22px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); min-height: 1.5em; }
+  .status:empty { padding: 0; border: 0; min-height: 0; }  /* stays in the page so screen readers hear its first message */
+  .status.bad { color: var(--bad); } .status.ok { color: var(--ok); }
+  .picks { display: grid; gap: 6px; }
+  #allReplays { margin-top: 14px; }
+  #allReplays > summary { padding: 8px 0; font-size: 14px; }
+
+  /* ---- left: your data ---- */
+  .hint a, .foot a { color: inherit; text-underline-offset: 3px; }
+  a.cell { display: block; color: inherit; text-decoration: none; }
+  .field { display: block; margin: 16px 0 6px; font-size: 14px; color: var(--muted); }
+  #dataFile { max-width: 100%; font: 13px var(--sans); color: var(--muted); }
+  #dataFile::file-selector-button { margin-right: 10px; min-height: 32px; padding: 0 14px; border: 1px solid var(--edge); border-radius: var(--pill); background: var(--card); color: var(--text); font: 500 12px var(--mono); letter-spacing: .06em; cursor: pointer; }
+  #dataText { display: block; width: 100%; min-height: 110px; resize: vertical; padding: 10px 12px; border: 1px solid var(--edge); border-radius: var(--radius-sm); background: var(--card); color: var(--text); font: 12px/1.5 var(--mono); }
+  #dataText::placeholder { color: var(--muted); }
+  .acts { display: flex; flex-wrap: wrap; gap: 0 10px; }
+  #triage { margin-top: 18px; }
+  #triage:empty { display: none; }
+
+  /* ---- middle: stats ---- */
+  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
+  .stat { padding: 18px 22px; min-width: 0; }
+  .stat + .stat { border-left: 1px solid var(--line); }
+  .stat .label { margin: 0; }
+  .big { margin: 8px 0 4px; font: 400 48px/1.05 var(--sans); letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
+  .stat .small { font: 14px var(--mono); color: var(--muted); }
+  @media (min-width: 761px) { .stat .small { min-height: 3lh; } }  /* side by side, the tallest sub-line has 3 lines once loaded */
+  .note { margin: 0; padding: 10px 22px; border-bottom: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+  @media (max-width: 760px) { .stats { grid-template-columns: minmax(0, 1fr); } .stat + .stat { border-left: 0; border-top: 1px solid var(--line); } }
+  .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 16px 22px 12px; }
+  .head .label { margin: 0; }
+  .head .hint { margin: 0; }
+  /* the guess prompt and Skip to verdict share a row under the telemetry's controls, where a replay starts; the
+     button keeps its place while hidden, so showing it moves nothing */
+  .guess-row { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+  #skipBtn.off { visibility: hidden; }
+
+  /* ---- middle: service map ---- */
+  .map-wrap { padding: 0 22px 14px; border-bottom: 1px solid var(--line); }
+  #map { width: 100%; height: auto; display: block; max-height: 320px; }
+  #map.focus .edge:not(.hot), #map.focus .node:not(.near) { opacity: .2; }
+  #map .edge:not(.sick) { stroke: var(--edge); } #map #arrowHead { fill: var(--edge); }
+  #map .edge.hot:not(.sick) { stroke: var(--text); }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font: 12px var(--mono); color: var(--muted); }
+  .legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; border: 1px solid var(--line-strong); background: var(--bg); }
+  .legend i.warn { background: var(--warn-soft); border-color: var(--warn); } .legend i.bad { background: var(--bad-soft); border-color: var(--bad); }
+
+  /* ---- middle: telemetry ---- */
+  .live { display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; font: 600 11px var(--mono); letter-spacing: .1em; color: var(--muted); vertical-align: 1px; }
+  .live i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+  .live.on { color: var(--accent-text); } .live.on i { background: var(--accent); animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .25; } }
+  .head-l { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }  /* a replay's longer badge wraps on a phone */
+  /* on a phone the verdict lands far below the charts; this pill jumps to it */
+  .jump { position: fixed; z-index: 10; bottom: 16px; left: 0; right: 0; width: max-content; margin: 0 auto; display: flex; align-items: center; min-height: 44px; padding: 0 20px;
+    border-radius: var(--pill); background: var(--ink); color: var(--on-ink); box-shadow: var(--shadow); font: 500 13px var(--sans); letter-spacing: .03em; text-decoration: none; white-space: nowrap; }
+  .jump[hidden] { display: none; }
+  @media (min-width: 901px) { .jump { display: none; } }
+  .pause { min-height: 28px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--pill); background: none; font: 600 11px var(--mono); letter-spacing: .1em; color: var(--muted); }
+  .pause:hover { color: var(--text); }
+  .pause[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: var(--on-ink); }
+  .mtabs { display: flex; position: relative; padding: 4px; border-radius: var(--pill); background: var(--sunk); }
+  .mtabs button { position: relative; z-index: 1; border: 0; border-radius: var(--pill); background: none; padding: 6px 14px; font: 500 12px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); transition: color var(--hover) var(--ease-quad); }
+  .mtabs button:hover { color: var(--text); }
+  .mtabs button[aria-pressed="true"] { color: var(--on-ink); }
+  @media (max-width: 440px) { .mtabs button { padding: 6px 10px; } }
+  .mtabs .ink { top: 4px; height: calc(100% - 8px); border-radius: var(--pill); background: var(--ink); transition-duration: .45s; transition-timing-function: var(--ease-glide); }
+  .tele { border-top: 1px solid var(--line); }
+  .tele-row, .axis { display: grid; grid-template-columns: 168px minmax(0, 1fr) 80px; }
+  .tele-row { height: 52px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .tele-row:hover .tele-name { background: var(--sunk); }
+  .tele-row:focus-visible { outline-offset: -2px; }
+  .tele-name { padding: 7px 12px 0 22px; border-right: 1px solid var(--line); font: 14px/1.35 var(--mono); overflow: hidden; white-space: nowrap; transition: background-color var(--fast) var(--ease-quad); }
+  .tele-name small { display: block; color: var(--muted); font-size: 13px; }
+  .tele-row canvas { width: 100%; height: 51px; display: block; }
+  .tele-val { padding: 7px 14px 0 6px; border-left: 1px solid var(--line); text-align: right; font: 14px/1.35 var(--mono); white-space: nowrap; }
+  .axis { height: 26px; border-bottom: 1px solid var(--line); }
+  .axis canvas { width: 100%; height: 22px; display: block; }
+  .tele-wait { height: calc(1px + 11 * 52px + 26px); padding: 0 22px 16px; }  /* the shop's 11 rows and the axis */
+  #tip { position: fixed; z-index: 20; background: var(--tip-bg); color: var(--text); border: 1px solid var(--line-strong); border-radius: 8px; padding: 6px 9px; font: 11px/1.5 var(--mono); white-space: pre; pointer-events: none; animation: fade var(--fast) var(--ease-quad); }
+  @keyframes fade { from { opacity: 0; } }
+  @media (max-width: 760px) {
+    .tele-row, .axis { grid-template-columns: 92px minmax(0, 1fr) 68px; }
+    .tele-name { padding-left: 12px; font-size: 12px; } .tele-name small { font-size: 11px; }
+    .tele-val { padding-right: 10px; font-size: 12px; }
+  }
+
+  /* ---- middle: how it works ---- */
+  .how { padding: 20px 22px 32px; }
+  .how ol { margin: 0 0 12px; padding-left: 20px; }
+  .how li { margin: 4px 0; }
+  .how p { margin: 0 0 8px; color: var(--muted); font-size: 14px; }
+  .how a { color: inherit; }
+
+  /* ---- right: flight log + verdict ---- */
+  .side-head { margin: 0; padding: 16px 22px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 57px; }
+  /* idle: a dot grid slowly scanning the shop. The agent at work: a light sweeping round the badge's border and across its label */
+  .agent { position: relative; display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 11px 0 8px; border: 1px solid var(--line); border-radius: var(--pill);
+    font: 500 11px var(--mono); letter-spacing: .08em; color: var(--muted); }
+  .agent:not(.busy)::after { display: none; }
+  .agent:not(.busy) .agent-label { animation: none; background: none; color: var(--muted); }
+  .agent:not(.busy) .dots i { background: var(--muted); animation-duration: 2.6s; }
+  .agent::after { content: ""; position: absolute; inset: -1px; padding: 1px; border-radius: inherit; pointer-events: none; opacity: .8;
+    background: linear-gradient(90deg, transparent 20%, var(--accent) 50%, transparent 80%) 0 50% / 120px 100% repeat-x;
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    animation: ring 2s linear infinite; }
+  @keyframes ring { to { background-position-x: 120px; } }
+  .agent-label { background: linear-gradient(90deg, var(--muted) 35%, var(--text) 50%, var(--muted) 65%) 100% 50% / 240% 100%;
+    -webkit-background-clip: text; background-clip: text; color: transparent; animation: sweep 2s linear infinite; }
+  @keyframes sweep { to { background-position-x: 0%; } }
+  .dots { display: grid; grid-template-columns: repeat(5, 3px); gap: 1px; }
+  .dots i { width: 3px; height: 3px; background: var(--accent); opacity: .25; animation: scan 1.8s steps(1, end) infinite; animation-delay: calc(var(--k) * .12s - 1.8s); }
+  @keyframes scan { 0% { opacity: 1; } 12% { opacity: .25; } }
+  .log { list-style: none; margin: 0; padding: 16px 22px; display: grid; gap: 10px; max-height: 62vh; overflow-y: auto; border-bottom: 1px solid var(--line); }
+  .log .empty { font: 14px/1.6 var(--mono); }
+  .log .act { display: block; margin: 0 0 10px; height: auto; min-height: 52px; padding: 8px 28px; line-height: 1.3; }
+  .act small { display: block; font-size: 12px; letter-spacing: .06em; opacity: .85; }
+  .log-item { border-left: 2px solid var(--line); padding: 2px 0 2px 10px; font-size: 14px; animation: rise .35s var(--ease-expo); }
+  .log-item.tool { border-color: var(--text); }
+  .log-item.thinking { border-color: transparent; color: var(--muted); font-style: italic; }
+  .log-item.alarm, .log-item.error { border-color: var(--accent); }
+  .log-item.guess { border-color: var(--guess); color: var(--guess); font-weight: 600; }
+  .log-title { font: 13px var(--mono); overflow-wrap: anywhere; }
+  .log-item.thinking .log-title, .log-item.alarm .log-title, .log-item.guess .log-title, .log-item.error .log-title { font: 14px var(--sans); }
+  .cid { display: inline-block; border-radius: 6px; background: var(--ink); color: var(--on-ink); padding: 0 6px; margin-right: 6px; font: 600 11px var(--mono); }
+  details summary { cursor: pointer; padding: 4px 0; color: var(--muted); font-size: 12px; transition: color var(--fast) var(--ease-quad); }
+  details summary:hover { color: var(--text); }
+  pre { margin: 6px 0 0; padding: 10px; border-radius: 10px; background: var(--sunk); border: 1px solid var(--line); font: 12px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+  #verdict { padding: 16px 22px 28px; }
+  /* the verdict just landed: its banner is ringed for a moment (with reduced motion it just appears and goes) */
+  #verdict .banner { transition: box-shadow .6s var(--ease-quad); }
+  #verdict.landed .banner { box-shadow: 0 0 0 3px var(--accent); }
+  .empty { margin: 0; color: var(--muted); font-size: 14px; }
+  .score { padding: 14px 16px; margin-bottom: 14px; border-radius: var(--radius-sm); background: var(--card); box-shadow: var(--shadow); }
+  .score h3 { margin: 0 0 2px; font: 600 17px var(--sans); }
+  .score p { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
+  .score table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .score td { padding: 6px 0; border-top: 1px solid var(--line); }
+  .score td:nth-child(2) { font-family: var(--mono); }
+  .score td:last-child { text-align: right; font-weight: 600; }
+  .banner { padding: 12px 14px; margin-bottom: 14px; border-radius: var(--radius-sm); font-size: 14px; }
+  .banner.ok { border-color: var(--ok); background: var(--ok-soft); } .banner.ok strong { color: var(--ok); }
+  .banner.warn { border-color: var(--warn); background: var(--warn-soft); } .banner.warn strong { color: var(--warn); }
+  .suspects { list-style: none; margin: 0 0 14px; padding: 0; border-top: 1px solid var(--line); counter-reset: rank; }
+  .suspects li { border-bottom: 1px solid var(--line); padding: 10px 0; counter-increment: rank; }
+  .suspects li.rejected :is(.s-name, .s-reason) { color: var(--muted); }  /* dimmed by colour, not opacity, so text keeps its contrast */
+  .suspects li.rejected .bar span { opacity: .5; }
+  .s-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .s-head::before { content: counter(rank); font: 600 12px var(--mono); color: var(--muted); }
+  .s-name { font: 600 15px var(--mono); }
+  .tag { font: 12px var(--mono); color: var(--muted); border: 1px solid var(--line); border-radius: var(--pill); padding: 0 8px; }
+  .badge { font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; padding: 2px 9px; border-radius: var(--pill); }
+  .badges { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+  .badge.ok { background: var(--ok-soft); color: var(--ok); } .badge.bad { background: var(--bad-soft); color: var(--bad); }
+  .bar { height: 3px; background: var(--line); margin: 8px 0 6px; }
+  .bar span { display: block; height: 100%; background: var(--text); transform-origin: left; animation: grow .8s var(--ease-quint) backwards; animation-delay: calc(var(--i, 0) * 60ms + 120ms); }
+  @keyframes grow { from { transform: scaleX(0); } }
+  .s-reason { margin: 0; font-size: 14px; }
+  .blast { margin: -6px 0 14px; font: 13px/1.5 var(--mono); }
+  .blast.ok { color: var(--ok); } .blast.warn { color: var(--warn); }
+  /* the rollback test: services still abnormal stay red, those that recover flip to green one by one */
+  .chip { display: inline-block; padding: 0 7px; border-radius: var(--pill); background: var(--bad-soft); color: var(--bad); font-weight: 600; }
+  .chip.ok { background: var(--ok-soft); color: var(--ok); animation: recover .5s var(--ease-quad) backwards; animation-delay: calc(var(--i, 0) * 160ms + 700ms); }
+  @keyframes recover { from { background: var(--bad-soft); color: var(--bad); } }
+  .score .ranks { margin-top: 4px; font: 13px var(--mono); }
+  .score .ranks th { padding: 4px 8px 4px 0; text-align: left; font: 500 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .score .ranks td { padding: 6px 8px 6px 0; text-align: left; font-weight: 400; vertical-align: top; }
+  .ranks small { display: block; color: var(--muted); font-size: 12px; white-space: nowrap; }  /* "latency · z 200" on one line in the 300px column */
+  .s-note { margin: 4px 0 0; font: 12px var(--mono); color: var(--muted); }
+  .notes { display: grid; gap: 10px; }
+  .note-card { padding: 12px 14px; border-radius: var(--radius-sm); background: var(--card); box-shadow: var(--shadow); font-size: 14px; }
+  .note-card h3 { margin: 0 0 6px; display: flex; justify-content: space-between; align-items: center; gap: 8px; font: 500 11px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .note-card h3 button { min-height: 28px; border: 1px solid var(--line); background: none; padding: 2px 10px; font: 11px var(--mono); transition: border-color var(--hover) var(--ease-quad); }
+  .note-card h3 button:hover { border-color: var(--line-strong); }
+  .note-card p { margin: 0; }
+  .yes { color: var(--ok); } .no { color: var(--bad); } .score .yes, .score .no { display: inline-block; } .muted { color: var(--muted); } .small { font-size: 12px; }
+
+  /* ---- evidence ---- */
+  .evidence { max-width: 1000px; margin: 0 auto; padding: 44px 22px 64px; }
+  .evidence .ev-title { margin: 0 0 12px; font: 600 34px/1.15 var(--sans); letter-spacing: -.01em; }
+  .evidence p { margin: 0 0 10px; max-width: 75ch; color: var(--muted); font-size: 16px; }
+  .evidence .sub { margin-top: 32px; }
+  #evTest, #evHardTest { margin-top: 12px; }
+  .table-wrap { overflow-x: auto; }
+  .ev-table { width: 100%; border-collapse: collapse; font: 14px var(--mono); }
+  .ev-table th { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line-strong); text-align: left; font: 500 12px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .ev-table td { padding: 10px 12px 10px 0; border-bottom: 1px solid var(--line); }
+  .ev-table th:not(:first-child), .ev-table td:not(:first-child) { text-align: right; white-space: nowrap; }
+  .ev-table tbody tr:last-child td { font-weight: 600; }
+  #evReal tbody tr:first-child td { font-weight: 600; } #evReal tbody tr:last-child td { font-weight: 400; }  /* Sherlog leads */
+  .evidence h2.part { margin: 40px 0 10px; font: 600 22px/1.25 var(--sans); letter-spacing: -.01em; color: var(--text); }
+  .evidence h2.part:focus { outline: none; }  /* focused only so the header's link lands here */
+  .evidence .source { font: 13px/1.6 var(--mono); }
+  .evidence .source a { color: var(--text); text-underline-offset: 3px; }
+
+  .foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 24px; padding: 10px 22px 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+  .foot a { display: inline-flex; align-items: center; min-height: 44px; }  /* a whole touch target, as in the story page's footer */
+  .foot nav { display: flex; flex-wrap: wrap; gap: 0 20px; }
+    #evRealTest.ev-gap { margin-top: 12px; }
+  </style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <a class="brand" href="/" aria-label="Sherlog home">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="13" cy="13" r="8" fill="none" stroke="var(--accent)" stroke-width="4"/><path d="M19 19l8 8" stroke="var(--accent)" stroke-width="4.5" stroke-linecap="square"/></svg>
+    SHERLOG
+  </a>
+  <div class="meta">
+    <!-- the text the console shows once the shop has loaded, so the bar does not rewrap then -->
+    <div><span>SYSTEM</span><b id="metaSystem">Simulated shop · 11 services</b><a class="meta-link" id="realLink" href="#evidence">also tested on 252 real outages <span aria-hidden="true">→</span></a></div>
+    <div><span>MODEL</span><b id="metaModel">claude-haiku-5-5 → claude-opus-5-5</b></div>
+    <div><span>SOURCES</span>metrics · logs · call graph</div>
+    <div><span>MODE</span><b id="metaMode">…</b></div>
+  </div>
+  <div class="views">
+    <div role="tablist" aria-label="Views">
+      <button type="button" role="tab" id="tab-live" aria-controls="breakPanel" data-view="live" aria-selected="true">LIVE</button>
+      <button type="button" role="tab" id="tab-replay" aria-controls="replayPanel" data-view="replay" aria-selected="false" tabindex="-1">REPLAY</button>
+      <button type="button" role="tab" id="tab-evidence" aria-controls="evidence" data-view="evidence" aria-selected="false" tabindex="-1">EVIDENCE</button>
+      <button type="button" role="tab" id="tab-data" aria-controls="dataPanel" data-view="data" aria-selected="false" tabindex="-1"><span class="wide">YOUR </span>DATA</button>
+    </div>
+    <button type="button" class="theme" id="themeBtn" aria-label="Switch light or dark theme">◐</button>
+    <span class="ink" aria-hidden="true"></span>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+<div class="layout" id="console">
+  <h1 class="sr-only">Sherlog console</h1>
+  <section class="col" id="left" aria-label="Controls">
+    <div class="pad" id="breakPanel" role="tabpanel" aria-labelledby="tab-live">
+      <p class="phone-first"><button type="button" class="act" id="phoneReplay">Watch a recorded outage first · free, 11 s</button></p>
+      <h2 class="label">Break something</h2>
+      <p class="sub">1 · Service</p>
+      <!-- until the shop's data arrives, blank cells hold each grid's place (11 services, 4 faults, 4 investigators,
+           2 modes) and the descriptions read as they will for the default picks, so nothing moves when it does -->
+      <div class="grid" id="svcGrid" role="radiogroup" aria-label="Service to break"><span class="cell wait" aria-hidden="true">&nbsp;</span><span class="cell wait" aria-hidden="true">&nbsp;</span><span class="cell wait" aria-hidden="true">&nbsp;</span><span class="cell wait" aria-hidden="true">&nbsp;</span><span class="cell wait" aria-hidden="true">&nbsp;</span><span class="cell wait" aria-hidden="true">&nbsp;</span><span class="cell wait" aria-hidden="true">&nbsp;</span><span class="cell wait" aria-hidden="true">&nbsp;</span><span class="cell wait" aria-hidden="true">&nbsp;</span><span class="cell wait" aria-hidden="true">&nbsp;</span><span class="cell wait" aria-hidden="true">&nbsp;</span></div>
+      <p class="sub">2 · Fault</p>
+      <div class="grid" id="faultGrid" role="radiogroup" aria-label="Fault to inject"><span class="cell wait" aria-hidden="true"><b>&nbsp;</b><small>&nbsp;</small></span><span class="cell wait" aria-hidden="true"><b>&nbsp;</b><small>&nbsp;</small></span><span class="cell wait" aria-hidden="true"><b>&nbsp;</b><small>&nbsp;</small></span><span class="cell wait" aria-hidden="true"><b>&nbsp;</b><small>&nbsp;</small></span></div>
+      <p class="desc" id="faultDesc">Adds 400 ms to every request (slow network).</p>
+      <p class="sub">3 · Who investigates</p>
+      <div class="grid" id="modelGrid" role="radiogroup" aria-label="Model that investigates"><span class="cell wait" aria-hidden="true"><b>&nbsp;</b><small>&nbsp;</small></span><span class="cell wait" aria-hidden="true"><b>&nbsp;</b><small>&nbsp;</small></span><span class="cell wait" aria-hidden="true"><b>&nbsp;</b><small>&nbsp;</small></span><span class="cell wait" aria-hidden="true"><b>&nbsp;</b><small>&nbsp;</small></span></div>
+      <p class="desc" id="modelDesc">Claude Haiku 5.5 investigates first; Claude Opus 5.5 starts over only if its citations fail the check, it is under 80% sure, or another service would explain more of the outage. Numbers: cause named first, median cost per outage on the simulated shop.</p>
+      <p class="sub">4 · Difficulty</p>
+      <div class="grid" id="modeGrid" role="radiogroup" aria-label="Difficulty"><span class="cell wait" aria-hidden="true"><b>&nbsp;</b><small>&nbsp;</small></span><span class="cell wait" aria-hidden="true"><b>&nbsp;</b><small>&nbsp;</small></span></div>
+      <div class="go-bar"><button type="button" class="act" id="go">Break it live</button></div>
+      <p class="hint">Claude investigates live, never told what you broke. Live runs are limited per visitor; replays are free.</p>
+      <div id="realLab" hidden>
+        <h2 class="label">Or break a real system</h2>
+        <p class="desc">Eight real services start as separate processes in a fresh cloud sandbox, under steady load, with time sped up 10×. The fault above goes into the one you pick. Claude investigates, then its answer is <b>rolled back for real</b> to see whether the outage stops. About two minutes.</p>
+        <div class="grid" id="realSvcGrid" role="radiogroup" aria-label="Real service to break"></div>
+        <div class="go-bar"><button type="button" class="act" id="goReal">Break the real system</button></div>
+        <p class="desc">Or let <b>Moriarty</b>, a villain AI, choose: it picks the service, the fault and a harmless decoy to throw Sherlog off, and learns from every duel it loses. Sherlog investigates blind; the real rollback decides who won.</p>
+        <div class="go-bar"><button type="button" class="act" id="goMoriarty">Summon Moriarty</button></div>
+      </div>
+    </div>
+    <div class="pad" id="replayPanel" role="tabpanel" aria-labelledby="tab-replay" hidden>
+      <h2 class="label">Recorded outages</h2>
+      <p class="hint first"><span id="replayCount">0</span> recorded from the benchmark. The culprit stays hidden until the end, so you can still guess.</p>
+      <h3 class="sub" id="h-start">Start here</h3>
+      <div class="picks" id="startHere" role="group" aria-labelledby="h-start"></div>
+      <p class="hint" id="replayLegend">H = hard mode: a decoy anomaly at the same time.</p>
+      <details id="allReplays"><summary>Every recorded outage</summary><div id="replayGrid"></div></details>
+      <button type="button" class="act ghost" id="randomReplay">Random outage</button>
+    </div>
+    <div class="pad" id="dataPanel" role="tabpanel" aria-labelledby="tab-data" hidden>
+      <h2 class="label">Your data</h2>
+      <p class="hint flush">Bring 10 minutes of telemetry from your own system, with its call graph (2 to 80 services) or mapped onto the shop's 11, and the same alarm, rankings and checks run on it.</p>
+      <p class="hint near"><a href="https://github.com/shaunmortal/sherlog/blob/main/docs/bring-your-own.md">The format, and how to export your telemetry</a></p>
+      <p class="sub">1 · Telemetry</p>
+      <div class="grid">
+        <a class="cell" href="/api/sample-incident" download="sherlog-sample-incident.json"><b>Download</b><small>the shop sample</small></a>
+        <button type="button" class="cell" id="sampleUse"><b>Use</b><small>the shop sample</small></button>
+        <a class="cell" href="/api/sample-incident?graph=custom" download="sherlog-custom-graph-sample.json"><b>Download</b><small>a custom-graph sample</small></a>
+        <button type="button" class="cell" id="graphSampleUse"><b>Use</b><small>a custom-graph sample</small></button>
+      </div>
+      <label class="field" for="dataFile">Or open a .json file</label>
+      <input type="file" id="dataFile" accept=".json,application/json">
+      <label class="field" for="dataText">Or paste it here</label>
+      <textarea id="dataText" rows="6" spellcheck="false" autocomplete="off" placeholder='{"format": "sherlog-incident/1", …}'></textarea>
+      <p class="sub">2 · Who investigates</p>
+      <div class="grid" id="dataModelGrid" role="radiogroup" aria-label="Model that investigates your data"></div>
+      <div class="acts">
+        <button type="button" class="act ghost" id="triageBtn">Triage (no AI)</button>
+        <button type="button" class="act" id="investigateBtn" aria-describedby="investigateHint">Investigate with Claude</button>
+      </div>
+      <p class="hint" id="investigateHint"></p>
+      <div id="triage"></div>
+    </div>
+    <p class="status" id="status" role="status"></p>
+    <p class="status bad" id="alert" role="alert"></p>
+  </section>
+
+  <section class="col" id="middle" aria-label="The shop">
+    <!-- the text the strip shows once /api/meta has loaded (renderStats), so nothing moves or flickers then -->
+    <div class="stats">
+      <div class="stat"><p class="label">Real outages · cause first</p><div class="big" id="statReal">92%</div><div class="small" id="statRealSub">252 held-out outages<br>on 3 real systems<br>no AI, same data: 83%</div></div>
+      <div class="stat"><p class="label">Best published method</p><div class="big" id="statPublished">81%</div><div class="small" id="statPublishedSub">the best of six we re-ran<br>case by case, Sherlog<br>leads 39 to 10</div></div>
+      <div class="stat"><p class="label">Cost per real outage</p><div class="big" id="statCost">$0.0024</div><div class="small" id="statCostSub">median, cheap model first<br>$8.01 for all 252</div></div>
+    </div>
+    <p class="note" id="statNote">Three real microservice systems (12, 15 and 68 services), each fault injected on purpose; every method ran on the same cases. Details and the simulated benchmark under Evidence.</p>
+
+    <div class="head" id="teleHead">
+      <div class="head-l">
+        <h2 class="label" id="h-tele">Telemetry<span class="live" id="live" hidden><i></i><span id="liveText">PAUSED</span></span></h2>
+        <button type="button" class="pause" id="pauseBtn" aria-pressed="false">PAUSE</button>
+      </div>
+      <div class="mtabs" id="metricTabs" role="group" aria-label="Metric shown"></div>
+      <div class="guess-row">
+        <p class="hint" id="guessHint">Guess first: click the service you suspect on its chart or on the map.</p>
+        <button type="button" class="pause off" id="skipBtn">SKIP TO VERDICT</button>
+      </div>
+    </div>
+    <div id="telemetry"><p class="empty tele-wait">Loading the shop's metrics…</p></div>
+    <a class="jump" id="jumpVerdict" href="#h-verdict" hidden>See the verdict <span aria-hidden="true">&nbsp;↓</span></a>
+
+    <div class="head" id="mapHead"><h2 class="label">Who did it?</h2></div>
+    <div class="map-wrap">
+      <svg id="map" viewBox="0 0 800 340" role="group" aria-label="Service map"></svg>
+      <div class="legend"><span><i></i>normal</span><span><i class="warn"></i>degraded</span><span><i class="bad"></i>failing</span><span>arrows: caller → callee</span></div>
+    </div>
+
+    <div class="how">
+      <h2 class="label">How an outage works</h2>
+      <ol>
+        <li><b>You pick a service and a fault</b>, and it goes into a simulated shop of 11 services. The charts above are its telemetry, played faster than real time.</li>
+        <li><b>The alarm fires</b> when a metric stays far above its normal range (4 standard deviations) for 15 s. No AI is involved yet.</li>
+        <li><b>Claude investigates</b> with read-only tools: metrics, logs and the call graph. Every tool call streams into the flight log.</li>
+        <li><b>A plain-code verifier checks every suspect's citations:</b> each cited tool call must really have shown that service abnormal, which a victim passes too. The agent answers only when its top suspect passes and is confident; otherwise it escalates to a human. Replaying the outage with the answer rolled back is the proof.</li>
+        <li><b>The scoreboard</b> compares your guess, the agent and a no-AI rule that blames the loudest service.</li>
+      </ol>
+      <p>Or replay any recorded investigation for free, and see the numbers under Evidence.</p>
+    </div>
+  </section>
+
+  <section class="col" id="right" aria-label="Investigation">
+    <h2 class="label side-head" id="h-log">Flight log
+      <span class="agent" id="agent" hidden><span class="dots" id="agentDots" aria-hidden="true"></span><span class="agent-label" id="agentLabel"></span></span>
+    </h2>
+    <ol class="log" id="log" tabindex="0" aria-labelledby="h-log"><li class="empty">
+      <button type="button" class="act" id="replayStart">Replay outage #41 <small>(free, about 11 s)</small></button>
+      Every tool call the agent makes will appear here.</li></ol>
+    <!-- focusable, so the phone's jump link moves focus here before it hides itself, instead of dropping it to the page -->
+    <h2 class="label side-head" id="h-verdict" tabindex="-1">Verdict</h2>
+    <div id="verdict"><p class="empty">The ranked suspects appear here once the agent finishes.</p></div>
+  </section>
+</div>
+
+<div class="evidence" id="evidence" role="tabpanel" aria-labelledby="tab-evidence" hidden>
+  <h2 class="ev-title">How well does the agent work?</h2>
+  <h2 class="part" id="h-real" tabindex="-1">On <span class="realN">252</span> real outages · a public benchmark</h2>
+  <p>Three real microservice systems (12, 15 and 68 services), each broken on purpose and scored by the benchmark's own evaluator. The best published methods were re-run on the same cases with the benchmark's own runner. Ranked first: the root-cause service is the method's first suspect.</p>
+  <div class="table-wrap" id="evReal" role="region" tabindex="0" aria-labelledby="h-real"></div>
+  <p id="evRealTest" class="ev-gap"></p>
+  <p class="source">Data: RCAEval benchmark, MIT licence. <a href="https://github.com/shaunmortal/sherlog/blob/main/docs/real-benchmark.md">The method and every table</a></p>
+  <h2 class="part" id="h-controlled">The controlled benchmark · a simulated shop</h2>
+  <p><span class="evN">132</span> outages, three for every service × fault type, on seeds that were never looked at while the agent was built. "Cause first" means the true cause was ranked first <i>and</i> its citations were verified. Every run, with each tool call and the model's reasoning, can be replayed under Replay.</p>
+  <p>The telemetry is simulated, and the no-AI baselines run on exactly the same data, so the comparison is fair.</p>
+  <h2 class="sub" id="h-methods">What each capability and model adds · <span class="evN">132</span> outages · [95% interval]</h2>
+  <div class="table-wrap" id="evMethods" role="region" tabindex="0" aria-labelledby="h-methods"></div>
+  <p id="evTest"></p>
+  <h2 class="sub" id="h-robust">Robustness · one input taken away</h2>
+  <div class="table-wrap" id="evRobust" role="region" tabindex="0" aria-labelledby="h-robust"></div>
+  <h2 class="sub" id="h-hard">Hard mode · a decoy anomaly at the same time, callers log 60% fewer complaints · <span id="hardN">44</span> outages</h2>
+  <div class="table-wrap" id="evHard" role="region" tabindex="0" aria-labelledby="h-hard"></div>
+  <p id="evHardTest"></p>
+  <h2 class="sub" id="h-faults">By fault type · Claude Opus 5.5 agent</h2>
+  <div class="table-wrap" id="evFaults" role="region" tabindex="0" aria-labelledby="h-faults"></div>
+</div>
+<div class="sr-only" id="announce" role="log"></div><!-- each step of an investigation, read out politely -->
+</main>
+
+<footer class="foot">
+  <span>Built from scratch with Claude Haiku, Sonnet and Opus 5.5.</span>
+  <nav aria-label="Pages"><a href="/status">Status: live mode, recorded outages, version</a><a href="/reference">API</a><a href="/guide">Docs</a><a href="/guide/mcp">MCP connector</a><a href="/llms.txt">llms.txt</a><a href="https://github.com/shaunmortal/sherlog">Code</a></nav>
+</footer>
+
+<div id="tip" aria-hidden="true" hidden></div>
+
+<script src="/static/shared.js"></script>
+<script>
+const TICK_SECONDS = 5;
+const LABEL = { latency_ms: 'latency', error_rate: 'errors', cpu_pct: 'cpu', memory_mb: 'memory' };
+const FAULT_SHORT = { latency: '+400 ms', errors: '30% fail', cpu: '97% busy', memory: 'leaking' };
+const REPLAY_DELAY_MS = { telemetry: 500, tool: 900, thinking: 1400, verdict: 900, error: 500 };
+const THINKING_PREVIEW_CHARS = 320;
+// telemetry playback: real ticks are 5 s apart, the console plays them faster
+const WINDOW_TICKS = 120;          // the whole 10-minute recording fits on screen
+const MINUTE_TICKS = 60 / TICK_SECONDS;
+const RECENT_TICKS = 3;            // the z-score shown is the mean over the last 15 s, like the alarm
+const LEAD_TICKS = 16;             // healthy ticks played before the alarm
+const IDLE_TICK_MS = 700, PLAYBACK_TICK_MS = 180, AFTER_TICK_MS = 1000;
+const STILL_POLL_MS = 200;         // how often a paused playback checks whether to carry on
+const ANNOUNCE_KEEP = 3;           // the hidden announcer keeps only its latest messages
+const TRIAGE_TOP = 5;              // the triage shows as many suspects as the agent may name
+const LEVEL_WORD = { ok: 'normal', warn: 'degraded', bad: 'failing' };
+const ARROWS = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+const PHONE = matchMedia('(max-width: 900px)');  // the charts, the controls and the verdict no longer share one screen
+// the replays to start with (the flight log's first-screen button names #41 too):
+const REPLAY_START = 41;   // the classic ranking blames cart, a victim; the agent names cache, and rolling it back clears all four
+const REPLAY_DECOY = 157;  // H25: the classic ranking blames currency, the decoy; the agent ranks cart first but, 72% sure, hands over
+const UNIT = {
+  latency_ms: (v) => `${Math.round(v)} ms`, error_rate: (v) => `${(v * 100).toFixed(1)}%`,
+  cpu_pct: (v) => `${Math.round(v)}%`, memory_mb: (v) => `${Math.round(v)} MB`,
+};
+
+let META = null;
+let state = freshState();
+let pick = { service: 'payment', fault: 'latency', model: 'auto', hard: false };
+const MODEL_NAME = { auto: 'Auto', opus: 'Claude Opus 5.5', sonnet: 'Claude Sonnet 5.5', haiku: 'Claude Haiku 5.5' };
+const MODEL_HINT = {
+  auto: 'Claude Haiku 5.5 investigates first; Claude Opus 5.5 starts over only if its citations fail the check, it is under 80% sure, or another service would explain more of the outage.',
+  opus: 'Claude Opus 5.5 investigates: the most careful model.',
+  sonnet: 'Claude Sonnet 5.5 investigates: fast, at about a third of the cost.',
+  haiku: 'Claude Haiku 5.5 investigates: the fastest and cheapest model.',
+};
+const MODEL_VARIANT = { auto: 'auto', opus: 'agent', sonnet: 'sonnet', haiku: 'haiku' };  // benchmark run of each choice
+let replays = new Map();           // recorded outage id -> { label, model }; the model once the server names it
+let recorded = null;               // the recorded run the charts show ({ label, model }), or null for the live shop
+let teleRows = {};                 // service -> its telemetry row's DOM nodes
+let graph = null;                  // the services on screen, who calls whom and where each sits: the shop's or an upload's own
+let view = { metric: 'latency_ms', picked: false };  // picked: the viewer chose the metric themselves
+let frame = null;                  // what the charts show: the recording, its playhead t and the tick domain
+let axisCanvas = null;
+let playId = 0;                    // bumping it stops the running playback
+let hover = null;                  // mouse position over the telemetry, for the cursor and tooltip
+let seenPills = new Set();         // map tags already shown, so a redraw doesn't pop them again
+let still = false;                 // the viewer paused the motion
+let playing = false;               // a playback is running (shown as LIVE unless paused)
+let busyFocus = null;              // the button that had keyboard focus when a run disabled it
+let fastForward = false;           // Skip to verdict: the rest of the recording plays in order, with no waits
+// the flight log and verdict as the page first shows them, for when the console holds no outage again
+const BLANK = { log: $('#log').firstElementChild.cloneNode(true), verdict: $('#verdict').firstElementChild.cloneNode(true) };
+
+function freshState() {
+  return { running: false, incident: false, health: {}, guess: null, ai: null, root: null, verdictShown: false, investigator: 'Claude' };
+}
+
+/** Errors go to the alert line, read out at once; everything else to the polite status line. */
+function setStatus(message, tone = '') {
+  const isError = tone === 'bad';
+  $('#alert').textContent = isError ? message : '';
+  $('#status').textContent = isError ? '' : message;
+  $('#status').className = `status ${tone}`;
+}
+
+/** Tell screen readers about one step of the investigation, without reading the whole flight log. */
+function announce(text) {
+  const box = $('#announce');
+  box.append(el('p', {}, text));
+  while (box.children.length > ANNOUNCE_KEEP) box.firstChild.remove();
+}
+
+/** Arrow keys walk a row of radios or tabs, wrapping round (Home and End jump to the ends), and choose where they land. */
+function arrowKeys(container, items, keys = ARROWS) {
+  container.onkeydown = (e) => {
+    const i = items.indexOf(e.target), n = items.length;
+    const to = { Home: 0, End: n - 1 }[e.key] ?? (e.key in keys ? (i + keys[e.key] + n) % n : null);
+    if (i < 0 || to === null) return;
+    e.preventDefault();
+    items[to].focus();
+    items[to].click();
+  };
+}
+
+/** A grid of chips as one tab stop: the arrow keys only move focus (up and down by a row), Home and End jump to
+    the ends, and Enter or Space plays, so walking past 132 outages starts none of them. */
+function roveGrid(grid) {
+  const chips = [...grid.children];
+  const stop = (to) => chips.forEach((c, k) => { c.tabIndex = k === to ? 0 : -1; });
+  stop(0);
+  grid.onkeydown = (e) => {
+    const i = chips.indexOf(e.target), n = chips.length;
+    const row = getComputedStyle(grid).gridTemplateColumns.split(' ').length;  // read when laid out: the list may open later
+    const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: row, ArrowUp: -row }[e.key];
+    const to = { Home: 0, End: n - 1 }[e.key] ?? (step ? Math.min(n - 1, Math.max(0, i + step)) : null);
+    if (i < 0 || to === null) return;
+    e.preventDefault();
+    stop(to);
+    chips[to].focus();
+  };
+}
+
+// ---- motion ---------------------------------------------------------------------------
+
+/** Slide a tab bar's indicator under its active button. */
+function slideInk(bar, active) {
+  const ink = bar?.querySelector('.ink');
+  if (!ink || !active?.offsetWidth) return;  // hidden bars can't be measured; placeInks catches up later
+  const first = !ink.style.width;
+  if (first) ink.style.transition = 'none';
+  ink.style.width = `${active.offsetWidth}px`;
+  ink.style.transform = `translateX(${active.offsetLeft}px)`;
+  if (first) { void ink.offsetWidth; ink.style.transition = ''; }
+}
+
+function placeInks() {
+  slideInk($('.views'), $('[data-view][aria-selected="true"]'));
+  slideInk($('#metricTabs'), $('#metricTabs [aria-pressed="true"]'));
+}
+
+const shortModel = (id) => ['Opus', 'Sonnet', 'Haiku'].find((n) => String(id).toLowerCase().includes(n.toLowerCase())) ?? 'Claude';
+
+/** The badge by the flight log: what is happening now, and whether the agent is at work. */
+function setAgent(text, busy = false) {
+  $('#agent').hidden = !text;
+  $('#agent').classList.toggle('busy', busy);
+  if (text) $('#agentLabel').textContent = text;
+}
+const watching = () => (graph ? `Watching ${graph.services.length} services` : 'Watching');
+
+// ---- views, theme, choice grids ----------------------------------------------------------
+
+function showView(name) {
+  const fromEvidence = $('#console').hidden;
+  for (const b of document.querySelectorAll('[data-view]')) {
+    b.setAttribute('aria-selected', String(b.dataset.view === name));
+    b.tabIndex = b.dataset.view === name ? 0 : -1;  // one tab stop; the arrow keys move between tabs
+  }
+  $('#breakPanel').hidden = name !== 'live';
+  $('#replayPanel').hidden = name !== 'replay';
+  $('#dataPanel').hidden = name !== 'data';
+  $('#console').hidden = name === 'evidence';
+  $('#evidence').hidden = name !== 'evidence';
+  // back to choosing a live run, unless a replay still plays; the badge keeps naming a recording the charts still show
+  if (name === 'live' && META && !state.running) nameRun(null);
+  placeInks();
+  const cells = { live: '#breakPanel .cell', replay: '#replayPanel .cell', data: '#dataPanel .cell' }[name];
+  if (name === 'evidence') return;  // its blocks reveal as they scroll into view
+  if (fromEvidence) enter(document.querySelectorAll('#console > .col'), { duration: 500, y: 0 });
+  enter(document.querySelectorAll(cells), { duration: 420, stagger: name === 'replay' ? 2 : 6, easing: 'quad', y: 0, scale: .4 });
+}
+
+const isRadioGroup = (container) => container.getAttribute('role') === 'radiogroup';
+
+/** A grid of choices: a radio group (one tab stop, arrow keys) if its container says so, else toggle buttons. */
+function choiceGrid(container, items, selected, onPick) {
+  const cells = items.map(([value, title, small]) => el('button', {
+    type: 'button', class: 'cell', 'data-value': value, ...(isRadioGroup(container) && { role: 'radio' }), onclick: () => onPick(value),
+  }, small ? [el('b', {}, title), el('small', {}, small)] : title));
+  container.replaceChildren(...cells);
+  press(container, selected);
+  if (isRadioGroup(container)) arrowKeys(container, cells);
+}
+
+function press(container, value) {
+  const radio = isRadioGroup(container);
+  for (const b of container.children) {
+    b.setAttribute(radio ? 'aria-checked' : 'aria-pressed', String(b.dataset.value === value));
+    if (radio) b.tabIndex = b.dataset.value === value ? 0 : -1;
+  }
+}
+
+function describeFault() {
+  const text = META.faults[pick.fault];
+  $('#faultDesc').textContent = `${text[0].toUpperCase()}${text.slice(1)}.`;
+}
+
+// ---- the services on screen: the shop's, or an upload's own call graph ----------------------------
+
+const MAP_W = 800, MAP_H = 340;    // the map's viewBox; a graph with many rows gets more height
+const MAP_ROW_MAX = 6;             // services side by side before a row wraps, so the boxes keep a gap
+const MAP_ROW_H = 85;
+const LABEL_CHARS = 12;            // what fits in a box on the map; the full name is in its label for screen readers
+
+/** The shop as the simulator wires it: service -> the services it calls. */
+function shopGraph() {
+  const calls = Object.fromEntries(Object.entries(META.calls).map(([s, callees]) => [s, Object.keys(callees)]));
+  return { services: META.services, calls, pos: POS, height: MAP_H, own: false };
+}
+
+/** The real system the chaos lab runs in a sandbox: eight processes calling each other over HTTP. */
+const realGraph = () => ({ services: META.real.services, calls: META.real.calls, ...layout(META.real.calls), own: false, label: 'Real system' });
+
+/** The graph an incident document brings in `calls`, else the shop's. Only for a document the server accepted. */
+// `own`: the data is an upload (with its own graph, or on the shop's 11 names)
+const graphOf = (doc) => (doc.calls ? { services: Object.keys(doc.calls), calls: doc.calls, ...layout(doc.calls), own: true } : { ...shopGraph(), own: true });
+
+/** Callers above the services they call: a row for each depth, the longest chain of callers above a service (a cycle
+    stops deepening at one row per service), and wide rows wrapped. */
+function layout(calls) {
+  const services = Object.keys(calls);
+  let depth = Object.fromEntries(services.map((s) => [s, 0]));
+  for (let pass = 0; pass < services.length; pass++) {
+    const next = { ...depth };
+    for (const s of services) for (const c of calls[s]) next[c] = Math.min(services.length - 1, Math.max(next[c], depth[s] + 1));
+    if (services.every((s) => next[s] === depth[s])) break;
+    depth = next;
+  }
+  const levels = [...new Set(Object.values(depth))].sort((a, b) => a - b);
+  const rows = levels.flatMap((d) => {
+    const row = services.filter((s) => depth[s] === d);
+    return Array.from({ length: Math.ceil(row.length / MAP_ROW_MAX) }, (_, k) => row.slice(k * MAP_ROW_MAX, (k + 1) * MAP_ROW_MAX));
+  });
+  const height = Math.max(MAP_H, rows.length * MAP_ROW_H);
+  const pos = Object.fromEntries(rows.flatMap((row, r) => row.map((s, k) =>
+    [s, [Math.round(((k + 1) * MAP_W) / (row.length + 1)), Math.round(((r + 0.5) * height) / rows.length)]])));
+  return { pos, height };
+}
+
+/** Put these services on screen: new telemetry rows and a new map, unless they are the ones already there. */
+function useGraph(next) {
+  // the label follows where the data came from, even when the graph on screen stays the same
+  $('#metaSystem').textContent = `${next.label ?? (next.own ? 'Your upload' : 'Simulated shop')} · ${next.services.length} services`;
+  if (graph && JSON.stringify([graph.services, graph.calls]) === JSON.stringify([next.services, next.calls])) return;
+  graph = next;
+  ++playId;  // a playback still running would draw the other services
+  frame = null;
+  hover = null;
+  mapFocus = null;
+  setLive(false);
+  buildTelemetry();
+  drawMap();
+  placeInks();
+  if (!state.running) setAgent(watching());
+}
+
+// ---- service map --------------------------------------------------------------------
+
+function drawMap() {
+  const map = $('#map');
+  const focused = map.contains(document.activeElement) ? document.activeElement.dataset.service : null;  // a redraw must not drop keyboard focus
+  map.setAttribute('viewBox', `0 0 ${MAP_W} ${graph.height}`);
+  map.replaceChildren();
+  const defs = svg('defs');
+  const marker = svg('marker', { id: 'arrow', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' });
+  marker.append(svg('path', { d: 'M0,0 L10,5 L0,10 z', id: 'arrowHead' }));
+  defs.append(marker);
+  map.append(defs);
+
+  const phase = `--phase:-${Math.round(performance.now() % 1200)}ms`;  // a redraw keeps the traffic flowing smoothly
+  for (const [caller, callees] of Object.entries(graph.calls)) {
+    for (const callee of callees) {
+      const sick = levelOf(state.health[callee] ?? 0) !== 'ok';
+      map.append(svg('line', { ...edgeEnds(graph.pos[caller], graph.pos[callee]), class: `edge${sick ? ' sick' : ''}`,
+        'data-from': caller, 'data-to': callee, style: phase, 'marker-end': 'url(#arrow)' }));
+    }
+  }
+  for (const service of graph.services) map.append(drawNode(service));
+  focusMap(mapFocus);
+  if (focused) map.querySelector(`[data-service="${focused}"]`)?.focus();
+}
+
+let mapFocus = null;
+/** Pointing at a service lights up who it calls and who calls it, and dims the rest. */
+function focusMap(service) {
+  mapFocus = service;
+  const map = $('#map');
+  const linked = new Set(service ? [service, ...(graph.calls[service] ?? []),
+    ...graph.services.filter((s) => graph.calls[s].includes(service))] : []);
+  map.classList.toggle('focus', Boolean(service));
+  for (const n of map.querySelectorAll('.node')) n.classList.toggle('near', linked.has(n.dataset.service));
+  for (const e of map.querySelectorAll('.edge')) e.classList.toggle('hot', e.dataset.from === service || e.dataset.to === service);
+}
+
+function drawNode(service) {
+  const [cx, cy] = graph.pos[service];
+  const level = levelOf(state.health[service] ?? 0);
+  const tags = [
+    state.guess === service && ['you', 'YOU', 30],
+    state.ai === service && ['ai', 'AI', 22],
+    state.root === service && ['culprit', 'CULPRIT', 54],
+  ].filter(Boolean);
+  const callees = graph.calls[service] ?? [];
+  const described = [service, LEVEL_WORD[level], ...tags.map((t) => t[1].toLowerCase()), callees.length ? `calls ${callees.join(', ')}` : 'calls no one'];
+
+  const g = svg('g', {
+    class: `node ${level}${state.root === service ? ' culprit' : ''}`,
+    transform: `translate(${cx - NODE_W / 2},${cy - NODE_H / 2})`,
+    tabindex: 0, role: 'button', 'aria-label': described.join(', '), 'aria-describedby': 'guessHint', 'data-service': service,
+  });
+  g.addEventListener('mouseenter', () => focusMap(service));
+  g.addEventListener('mouseleave', () => focusMap(null));
+  g.addEventListener('focus', () => focusMap(service));  // the keyboard gets the same highlight as the mouse
+  g.addEventListener('blur', () => focusMap(null));
+  g.append(svg('rect', { class: 'box', width: NODE_W, height: NODE_H }));
+  const label = svg('text', { x: NODE_W / 2, y: NODE_H / 2 + 4.5, 'text-anchor': 'middle' });
+  label.textContent = service.length > LABEL_CHARS ? `${service.slice(0, LABEL_CHARS - 1)}…` : service;
+  g.append(label);
+
+  let x = 0;
+  for (const [cls, text, width] of tags) {
+    const pill = svg('g', { class: `pill ${cls}`, transform: `translate(${x},-17)` });
+    const key = `${service}:${cls}`;
+    const body = svg('g', seenPills.has(key) ? {} : { class: 'pop' });  // pops in once, not on every redraw
+    seenPills = new Set([...seenPills, key]);
+    body.append(svg('rect', { width, height: 14 }));
+    const t = svg('text', { x: width / 2, y: 10, 'text-anchor': 'middle' });
+    t.textContent = text;
+    body.append(t);
+    pill.append(body);
+    g.append(pill);
+    x += width + 4;
+  }
+  g.addEventListener('click', () => lockGuess(service));
+  g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); lockGuess(service); } });
+  return g;
+}
+
+function lockGuess(service) {
+  if (!state.incident) return setStatus(state.running ? 'Wait for the alarm, then guess.' : 'Break something (or replay an outage) first, then guess.');
+  if (state.verdictShown) return setStatus('Too late, the agent has already answered. Guess faster next time!');
+  if (state.guess) return setStatus(`Your guess is locked: ${state.guess}.`);
+  state = { ...state, guess: service };
+  drawMap();
+  logItem('guess', [`You guessed ${service}. Let's see if the agent agrees.`]);
+  announce(`You guessed ${service}.`);
+}
+
+// ---- telemetry ----------------------------------------------------------------------
+
+function buildTelemetry() {
+  $('#metricTabs').replaceChildren(el('span', { class: 'ink', 'aria-hidden': 'true' }), ...META.metrics.map((m) =>
+    el('button', { type: 'button', 'data-metric': m, 'aria-pressed': String(m === view.metric), onclick: () => showMetric(m, true) }, LABEL[m])));
+  teleRows = {};
+  const rows = graph.services.map((s) => {
+    const canvas = el('canvas', { 'aria-hidden': 'true' });
+    const metric = el('span'), value = el('div', { class: 'tele-val' });
+    const row = el('div', { class: 'tele-row', role: 'button', tabindex: 0, 'aria-describedby': 'guessHint', onclick: () => lockGuess(s),
+      onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); lockGuess(s); } } },
+      el('div', { class: 'tele-name' }, metric, ' ', el('small', {}, s), ' '), canvas, value);  // spaces: the row's text reads as words
+    teleRows[s] = { row, canvas, metric, value };
+    return row;
+  });
+  axisCanvas = el('canvas', { 'aria-hidden': 'true' });
+  const wrap = el('div', {
+    class: 'tele', role: 'group', 'aria-labelledby': 'h-tele',
+    onmousemove: (e) => { hover = { x: e.clientX, y: e.clientY }; paint(); },
+    onmouseleave: () => { hover = null; paint(); },
+  }, rows, el('div', { class: 'axis' }, el('div'), axisCanvas, el('div')));
+  $('#telemetry').replaceChildren(wrap);
+  enter([...rows, wrap.lastChild], { ...REVEAL, delay: 250 });  // the rows cascade in
+  addEventListener('resize', paint);
+}
+
+function showMetric(metric, picked = false) {
+  view = { metric, picked: view.picked || picked };
+  for (const b of $('#metricTabs').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.metric === metric));
+  slideInk($('#metricTabs'), $('#metricTabs [aria-pressed="true"]'));
+  paint();
+}
+
+/** Mean and spread of each metric over the healthy start of a recording, as the alarm computes them. */
+function baselineStats(series) {
+  const stats = {};
+  for (const s of graph.services) {
+    stats[s] = {};
+    for (const m of META.metrics) {
+      const base = series[s][m].slice(0, META.baseline_ticks);
+      const mean = base.reduce((a, v) => a + v, 0) / base.length;
+      const std = Math.sqrt(base.reduce((a, v) => a + (v - mean) ** 2, 0) / base.length);
+      stats[s][m] = [mean, Math.max(std, META.std_floor[m])];
+    }
+  }
+  return stats;
+}
+
+/** Value at tick i; a looped recording (the idle shop) wraps around. */
+const valueAt = (values, i, looped) => (looped ? values[((i % values.length) + values.length) % values.length] : values[i]);
+
+const clock = (seconds) => `${seconds < 0 ? '-' : ''}${Math.floor(Math.abs(seconds) / 60)}:${String(Math.abs(seconds) % 60).padStart(2, '0')}`;
+
+/** Move the playhead to tick t. Returns every metric's z-score (mean over the last 15 s) by service. */
+function drawFrame(series, stats, t, alarm, looped = false) {
+  // the idle shop scrolls; an outage shows everything from the start of its recording to the playhead
+  const [d0, d1] = looped ? [t - WINDOW_TICKS + 1, t] : [0, t];
+  frame = { series, t, alarm, looped, d0, d1 };
+  const zs = Object.fromEntries(graph.services.map((s) => [s, Object.fromEntries(META.metrics.map((m) => {
+    const [mean, std] = stats[s][m];
+    let sum = 0;
+    for (let i = t - RECENT_TICKS + 1; i <= t; i++) sum += (valueAt(series[s][m], i, looped) - mean) / std;
+    return [m, sum / RECENT_TICKS];
+  }))]));
+  paint();
+  const health = Object.fromEntries(graph.services.map((s) => [s, Math.max(...Object.values(zs[s]))]));
+  const changed = graph.services.some((s) => levelOf(health[s]) !== levelOf(state.health[s] ?? 0));
+  state = { ...state, health };
+  if (changed) drawMap();
+  return zs;
+}
+
+/** A canvas sized to its box at the screen's pixel density, so 1px lines stay crisp. */
+function sizeCanvas(canvas) {
+  const dpr = window.devicePixelRatio || 1, box = canvas.getBoundingClientRect();
+  const w = Math.round(box.width * dpr), h = Math.round(box.height * dpr);
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return [ctx, box.width, box.height];
+}
+
+/** The tick under the mouse, or null when it is off the charts or past the playhead. */
+function hoverTick() {
+  if (!hover || !frame) return null;
+  const box = teleRows[graph.services[0]].canvas.getBoundingClientRect();
+  if (hover.x < box.left || hover.x > box.right) return null;
+  const i = Math.round(frame.d0 + ((hover.x - box.left) / box.width) * (frame.d1 - frame.d0));
+  return i <= frame.t ? i : null;
+}
+
+function paint() {
+  if (!frame) return;
+  const { series, t, alarm, looped, d0, d1 } = frame;
+  const css = getComputedStyle(document.documentElement);
+  const color = (name) => css.getPropertyValue(name).trim();
+  const ink = { trace: color('--trace'), signal: color('--signal'), wash: color('--signal-wash'), cursor: color('--cursor'), axis: color('--axis'), alarm: color('--bad') };
+  const cursor = hoverTick();
+  const showAlarm = alarm !== null && alarm >= d0 && alarm <= t;
+  for (const s of graph.services) {
+    const r = teleRows[s];
+    const [ctx, w, h] = sizeCanvas(r.canvas);
+    const x = (i) => ((i - d0) / (d1 - d0)) * w;
+    ctx.clearRect(0, 0, w, h);
+    if (showAlarm) { ctx.fillStyle = ink.wash; ctx.fillRect(x(alarm), 0, x(t) - x(alarm), h); }
+    const values = [];
+    for (let i = d0; i <= t; i++) values.push(valueAt(series[s][view.metric], i, looped));
+    const [low, high] = [Math.min(...values), Math.max(...values)];
+    const [lo, hi] = high - low < 1e-9 ? [low - 1, high + 1] : [low, high];
+    const y = (v) => h - 6 - ((v - lo) / (hi - lo)) * (h - 12);
+    ctx.strokeStyle = ink.trace;
+    ctx.lineWidth = 1.25;
+    ctx.lineJoin = ctx.lineCap = 'round';
+    ctx.beginPath();
+    values.forEach((v, k) => (k ? ctx.lineTo(x(d0 + k), y(v)) : ctx.moveTo(x(d0 + k), y(v))));
+    ctx.stroke();
+    if (showAlarm) { ctx.fillStyle = ink.signal; ctx.fillRect(Math.round(x(alarm)), 0, 1, h); }
+    if (cursor !== null) { ctx.fillStyle = ink.cursor; ctx.fillRect(Math.round(x(cursor)), 0, 1, h); }
+    const now = UNIT[view.metric](values[values.length - 1]);
+    r.metric.textContent = LABEL[view.metric];
+    r.value.textContent = now;
+    // the chart's text alternative; left alone while focused, so a screen reader isn't re-reading it every tick
+    if (document.activeElement !== r.row) {
+      const fmt = UNIT[view.metric];
+      // starts with the row's visible words in their order, so voice control can say what it sees
+      r.row.setAttribute('aria-label', `${LABEL[view.metric]} ${s} ${now}: ${LEVEL_WORD[levelOf(state.health[s] ?? 0)]}, ` +
+        `between ${fmt(low)} and ${fmt(high)} on the chart`);
+    }
+  }
+  paintAxis(ink, showAlarm);
+  renderTip(cursor);
+}
+
+function paintAxis(ink, showAlarm) {
+  const { t, alarm, d0, d1 } = frame;
+  const [ctx, w, h] = sizeCanvas(axisCanvas);
+  const x = (i) => ((i - d0) / (d1 - d0)) * w;
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = ink.axis;
+  ctx.font = '400 10px "Geist Mono", ui-monospace, monospace';
+  ctx.textBaseline = 'middle';
+  let lastLabel = -Infinity;
+  const alarmPx = showAlarm ? x(alarm) : null;
+  const nearAlarm = (px) => alarmPx !== null && px > alarmPx - 20 && px < alarmPx + 60;  // leave room for "ALARM"
+  for (let i = Math.ceil(d0 / MINUTE_TICKS) * MINUTE_TICKS; i <= t; i += MINUTE_TICKS) {
+    const px = x(i);
+    ctx.fillRect(Math.round(px), 0, 1, 4);
+    if (px > w - 30 || px - lastLabel < 48 || nearAlarm(px)) continue;
+    ctx.fillText(clock((i - t) * TICK_SECONDS), Math.max(px - 12, 2), 13);
+    lastLabel = px;
+  }
+  if (showAlarm) {
+    ctx.fillStyle = ink.alarm;  // text, so it takes the text-contrast red, not the line's
+    ctx.font = '600 10px "Geist", ui-sans-serif, sans-serif';
+    ctx.fillText('ALARM', Math.min(x(alarm) + 4, w - 40), 13);
+  }
+}
+
+/** The readout at the cursor: every service's value at that moment. */
+function renderTip(i) {
+  const tip = $('#tip');
+  if (i === null) { tip.hidden = true; return; }
+  const { series, t, looped } = frame;
+  const name = (s) => `${s}_${LABEL[view.metric]}`;
+  const width = Math.max(...graph.services.map((s) => name(s).length));
+  tip.replaceChildren(el('div', {}, `t ${clock((i - t) * TICK_SECONDS)}`), ...graph.services.map((s) =>
+    el('div', {}, `${name(s).padEnd(width)}  ${UNIT[view.metric](valueAt(series[s][view.metric], i, looped))}`)));
+  tip.hidden = false;
+  tip.style.left = `${Math.min(hover.x + 14, innerWidth - tip.offsetWidth - 8)}px`;
+  tip.style.top = `${Math.min(hover.y + 14, innerHeight - tip.offsetHeight - 8)}px`;
+}
+
+function setLive(on) {
+  playing = on;
+  $('#live').classList.toggle('on', on && !still);
+  $('#live').hidden = !on && !still;  // a finished recording or a still upload is not paused: the viewer never pressed Pause
+  $('#liveText').textContent = !on || still ? 'PAUSED' : recorded ? `REPLAY ${recorded.label} · recorded` : 'LIVE';
+}
+
+/** The telemetry badge says what the charts show, a recorded run or the live shop, and the header names it too. */
+function onScreen(source) {
+  recorded = source;
+  nameRun(source);
+  setLive(playing);
+}
+
+/** The header: a recorded run and the model that ran it, or the live run being chosen. */
+function nameRun(source) {
+  const picked = pick.model === 'auto' ? `${META.models.haiku} → ${META.models.opus}` : META.models[pick.model];
+  $('#metaModel').textContent = source?.model ?? picked;
+  $('#metaMode').textContent = source ? 'replay' : META.live ? 'live' : 'replays only';
+}
+
+/** Pause or resume everything that moves on its own: the charts' clock and the looping animations. */
+function toggleStill() {
+  still = !still;
+  document.documentElement.classList.toggle('still', still);
+  $('#pauseBtn').setAttribute('aria-pressed', String(still));
+  setLive(playing);
+}
+
+/** Draw ticks from..to, one every `ms`. Returns false if a newer playback took over. */
+async function play(from, to, ms, draw) {
+  const id = ++playId;
+  setLive(MOTION);
+  for (let t = from; t <= to; t++) {
+    while (still && !fastForward && id === playId) await sleep(STILL_POLL_MS);
+    if (id !== playId) return false;
+    draw(t);
+    if (ms) await sleep(fastForward ? 0 : ms);
+  }
+  if (id === playId) setLive(false);
+  return id === playId;
+}
+
+function runIdle() {
+  const stats = baselineStats(META.healthy);
+  const start = WINDOW_TICKS - 1;
+  play(start, MOTION ? Infinity : start, IDLE_TICK_MS, (t) => drawFrame(META.healthy, stats, t, null, true));
+}
+
+/** Play the outage up to the moment the agent is called, then keep the shop running in the background. */
+async function playIncident(ev) {
+  const series = Object.fromEntries(graph.services.map((s) => [s, Object.fromEntries(META.metrics.map((m) =>
+    [m, [...ev.series[s][m], ...(ev.rest?.[s]?.[m] ?? [])]]))]));
+  const stats = baselineStats(series);
+  const alarmTick = ev.alarm ?? ev.now;
+  const draw = (t) => {
+    const zs = drawFrame(series, stats, t, ev.alarm);
+    if (t >= alarmTick && !state.incident) raiseAlarm(ev, zs);
+  };
+  // the chaos lab already drew its window live, tick by tick: no second playback of it
+  const start = MOTION && !state.lab ? Math.max(RECENT_TICKS, alarmTick - LEAD_TICKS) : ev.now;
+  if (!(await play(start, ev.now, PLAYBACK_TICK_MS, draw)) || !MOTION) return;
+  const last = series[graph.services[0]][META.metrics[0]].length - 1;
+  play(ev.now + 1, last, AFTER_TICK_MS, draw);  // not awaited: the investigation streams in meanwhile
+}
+
+function raiseAlarm(ev, zs) {
+  state = { ...state, incident: true };
+  if (!view.picked) {  // switch to the most abnormal metric, unless the viewer chose one
+    const peak = (m) => Math.max(...graph.services.map((s) => zs[s][m]));
+    showMetric(META.metrics.reduce((a, b) => (peak(b) > peak(a) ? b : a)));
+  }
+  logItem('alarm', [ev.alarm === null
+    ? 'No metric crossed the alarm line, but the agent was called anyway.'
+    : `Alarm fired: a metric stayed ${ALARM_Z} standard deviations above normal. The agent sees telemetry up to ${(ev.now - ev.alarm) * ev.tick_seconds}s after it.`]);
+  setAgent(`${state.investigator} investigating`, true);
+  setStatus(state.guess ? 'The agent is investigating…' : 'Alarm fired! Click the service you suspect (its telemetry row or the map), then watch the agent.');
+}
+
+// ---- flight log ------------------------------------------------------------------------
+
+function logItem(kind, title, detail) {
+  const log = $('#log');
+  log.querySelector('.empty')?.remove();
+  const item = el('li', { class: `log-item ${kind}` }, el('div', { class: 'log-title' }, title));
+  if (detail) item.append(el('details', {}, el('summary', {}, 'show result'), el('pre', {}, detail)));
+  log.append(item);
+  log.scrollTop = log.scrollHeight;
+}
+
+function logTool(ev) {
+  const [, ...rest] = ev.text.split('\n');
+  const args = Object.values(ev.args || {}).join(', ');
+  const name = ev.id === 'c0' ? 'top anomalies (sent with the alert)' : `${ev.name}(${args})`;
+  logItem(ev.error ? 'error' : 'tool', [el('span', { class: 'cid' }, ev.id), name], rest.join('\n'));
+  announce(`${ev.error ? 'Tool call failed' : 'Tool call'} ${ev.id}: ${name}`);
+}
+
+function logThinking(text) {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  const short = clean.length > THINKING_PREVIEW_CHARS ? `${clean.slice(0, THINKING_PREVIEW_CHARS)}…` : clean;
+  logItem('thinking', [short], clean.length > THINKING_PREVIEW_CHARS ? clean : null);
+}
+
+// ---- verdict and scoreboard -----------------------------------------------------------
+
+function renderVerdict(v) {
+  state = { ...state, verdictShown: true, ai: v.answer };
+  drawMap();
+  const top = v.causes[0];
+  // the citation check shows each cited call saw the service abnormal, which a victim passes too; the rollback is the proof
+  const banner = v.answer
+    ? el('div', { class: 'banner ok' }, el('strong', {}, `Root cause: ${v.answer}`),
+        el('span', {}, ` · ${top.fault_type} · ${pct(top.confidence)} confident · citations verified`))
+    : el('div', { class: 'banner warn' }, el('strong', {}, 'Escalated to a human'), el('span', {}, ` · ${v.escalation}`));
+  const victims = new Set(v.answer ? (v.blast?.explained ?? []).filter((s) => s !== v.answer) : []);
+
+  const suspects = el('ol', { class: 'suspects', 'aria-label': 'Ranked suspects' }, v.causes.map((c, i) =>
+    el('li', { class: c.verified ? 'verified' : 'rejected' },
+      el('div', { class: 's-head' },
+        el('span', { class: 's-name' }, c.service), el('span', { class: 'tag' }, c.fault_type),
+        victims.has(c.service) && el('span', { class: 'tag' }, `victim of ${v.answer}`),
+        el('span', { class: 'badges' }, el('span', { class: `badge ${c.verified ? 'ok' : 'bad'}` }, c.verified ? 'citations OK' : 'rejected'),
+          c.service === v.answer && rollbackBadge(v.rollback))),
+      el('div', { class: 'bar', role: 'img', 'aria-label': `confidence ${pct(c.confidence)}` }, el('span', { style: `width:${pct(c.confidence)};--i:${i}` })),
+      el('p', { class: 's-reason' }, c.reason),
+      v.why_not?.[c.service] ? el('p', { class: 's-note' }, `Why not first: ${v.why_not[c.service]}.`) : '',
+      el('p', { class: 's-note' }, `Citation check: ${c.verify_note} · cites ${c.evidence.join(', ') || 'nothing'}`))));
+
+  const notes = el('div', { class: 'notes' },
+    noteCard('Ticket note · engineers', v.ticket_note),
+    noteCard('Customer update · draft for a person to send', v.customer_update, v.update_flags));
+  const usage = v.usage
+    ? el('p', { class: 'muted small' }, `${(v.route ?? [v.model ?? META.model]).join(' → ')} · ${v.calls} tool calls · ${v.usage.model_calls} model calls · ${(v.usage.input_tokens + v.usage.output_tokens).toLocaleString()} tokens`)
+    : null;
+  const rollback = rollbackNote(v.rollback);
+  $('#verdict').replaceChildren(banner, blastNote(v.blast) ?? '', rollback ?? '', v.causes.length ? suspects : el('p', { class: 'empty' }, 'No suspects were submitted.'), notes, usage ?? '');
+  setAgent(watching());
+  announce(v.answer ? `Verdict: root cause ${v.answer}, ${top.fault_type}, ${pct(top.confidence)} confident, citations verified.`
+    : `Verdict: escalated to a human. ${v.escalation}`);
+  if (rollback) announce(rollback.textContent);
+  enter($('#verdict').querySelectorAll(':scope > :not(.suspects):not(.notes), .suspects > li, .notes > *'), { duration: 600, stagger: 50, easing: 'quint', y: 8 });
+  offerJump();
+  landVerdict();
+}
+
+const LANDED_MS = 2000;  // how long a fresh verdict stays ringed
+let landedTimer = 0;
+
+/** The verdict just landed: bring it into view and ring it for a moment. On a phone the jump pill offers it instead,
+    unless the viewer asked to skip to it. */
+function landVerdict() {
+  const head = $('#h-verdict'), top = head.getBoundingClientRect().top;
+  if ((!PHONE.matches || fastForward) && (top < 0 || top > innerHeight * 0.4)) {
+    head.scrollIntoView({ behavior: MOTION ? 'smooth' : 'auto', block: 'start' });
+  }
+  $('#verdict').classList.add('landed');
+  clearTimeout(landedTimer);  // a verdict right after another keeps its full moment
+  landedTimer = setTimeout(() => $('#verdict').classList.remove('landed'), LANDED_MS);
+}
+
+/** Skip to verdict: play the rest of the recorded events in order, without the waits between them. */
+function skipToVerdict() {
+  fastForward = true;
+  hideSkip();
+}
+
+/** Hide Skip to verdict; keyboard focus on it waits at the verdict instead of dropping to the page. */
+function hideSkip() {
+  if (document.activeElement === $('#skipBtn')) $('#h-verdict').focus({ preventScroll: true });
+  $('#skipBtn').classList.add('off');
+}
+
+/** The answer's own result of the rollback replay, next to its citation badge. */
+function rollbackBadge(r) {
+  if (!r) return null;
+  return el('span', { class: `badge ${r.proves ? 'ok' : 'bad'}` }, r.proves ? 'rollback clears it' : 'rollback does not clear it');
+}
+
+/** On a phone the verdict lands far below the charts: a pill jumps to it, unless it is in view already. */
+function offerJump() {
+  const jump = $('#jumpVerdict');
+  jump.hidden = !PHONE.matches || $('#verdict').getBoundingClientRect().top < innerHeight;
+  if (!jump.hidden) enter([jump], { duration: 500, easing: 'spring', y: 12 });
+}
+
+/** The blast-radius check: does the answer explain every service that looks broken? `head` says whose answer it is. */
+function blastNote(b, head = 'Blast radius') {
+  if (!b) return null;
+  const callers = b.explained.filter((s) => s !== b.service);
+  const ok = !b.unexplained.length && !b.better;
+  const text = !b.abnormal.length
+    ? 'no service stayed abnormal.'  // quiet uploaded telemetry; a simulated outage always has some
+    : b.better
+    ? `${b.better} would explain more of the outage than ${b.service}. Treat this answer with care.`
+    : ok
+    ? `${b.service} explains all ${b.abnormal.length} abnormal service${b.abnormal.length === 1 ? '' : 's'}` +
+      (callers.length ? ` (${callers.join(', ')} call${callers.length === 1 ? 's' : ''} it, directly or indirectly).` : '.')
+    : `${b.service} explains ${b.explained.length} of ${b.abnormal.length} abnormal services; ` +
+      `${b.unexplained.join(', ')} ${b.unexplained.length === 1 ? 'is' : 'are'} abnormal too but cannot be affected by it.`;
+  return el('p', { class: `blast ${ok ? 'ok' : 'warn'}` }, `${head}: ${text}`);
+}
+
+/** Services as chips in a sentence ("a, b and c"): red while abnormal, flipping to green if they recover. */
+function chipList(services, recovered) {
+  return services.flatMap((s, i) => [i === 0 ? '' : i === services.length - 1 ? ' and ' : ', ',
+    el('span', { class: `chip${recovered ? ' ok' : ''}`, style: `--i:${i}` }, s)]);
+}
+
+/** Proof by intervention: the same outage replayed with the answer rolled back. Only simulated outages have one. */
+function rollbackNote(r) {
+  if (!r) return null;
+  const are = (list) => (list.length === 1 ? 'is' : 'are');
+  if (!r.proves) {
+    return el('p', { class: 'blast warn' }, `Rollback test: rolling back ${r.service} does not stop the alarm.`,
+      ...(r.still_abnormal.length ? [' Still abnormal: ', ...chipList(r.still_abnormal, false), '.'] : []));
+  }
+  const others = r.cleared.filter((s) => s !== r.service);
+  const recovered = others.length ? others : [r.service];
+  const recover = [...chipList(recovered, true), recovered.length === 1 ? ' recovers.' : ' recover.'];
+  const replayed = `Rollback test: replayed this outage with ${r.service} rolled back.`;
+  if (!r.alarm_after) return el('p', { class: 'blast ok' }, replayed, ' The alarm stops; ', ...recover);
+  // hard mode: the decoy's harmless CPU or memory anomaly keeps the alarm on, though nothing is slow or failing
+  return el('p', { class: 'blast ok' }, replayed, ' ', ...recover, ' The alarm stays on, but only for CPU or memory: ',
+    ...(r.still_abnormal.length ? [...chipList(r.still_abnormal, false), ` ${are(r.still_abnormal)} still abnormal, and `] : []),
+    'nothing is slow or failing.');
+}
+
+function noteCard(title, text, flags = []) {
+  if (!text) return '';
+  const copy = el('button', { type: 'button', onclick: async (e) => {
+    try { await navigator.clipboard.writeText(text); e.target.textContent = 'copied'; }
+    catch { e.target.textContent = 'copy failed'; }
+  } }, 'copy');
+  // what plain code found in the draft: the prompt asks for none of it, the check does not take that on trust
+  const warn = flags?.length ? el('p', { class: 'muted' }, `Check before sending: ${flags.join('; ')}.`) : '';
+  return el('div', { class: 'note-card' }, el('h3', {}, title, copy), el('p', {}, text), warn);
+}
+
+function renderTruth(t) {
+  state = { ...state, root: t.root };
+  drawMap();
+  const mark = (ok) => (ok === null ? el('span', { class: 'muted' }, '–') : el('span', { class: ok ? 'yes' : 'no' }, ok ? '✓ right' : '✗ wrong'));
+  const fooled = (pick) => (t.decoy && pick === t.decoy ? `${pick} (the decoy)` : pick);
+  const rows = [
+    ['You', fooled(state.guess) ?? 'no guess', state.guess ? state.guess === t.root : null],
+    ['Sherlog agent', fooled(t.ai_answer) ?? 'escalated to a human', t.ai_answer ? t.ai_answer === t.root : null],
+    ['Loudest-service rule (no AI)', fooled(t.baseline[0]), t.baseline_top1],
+  ];
+  const board = el('div', { class: 'score' },
+    el('h3', {}, `The culprit was ${t.root}`),
+    el('p', {}, `Injected fault: ${t.fault}, ${META.faults[t.fault]}.` +
+      (t.decoy ? ` Hard mode: ${t.decoy} had a harmless anomaly at the same time (a batch job or a cache warm-up).` : '')),
+    el('table', {}, el('tbody', {}, rows.map(([who, guess, ok]) => el('tr', {}, el('td', {}, who), el('td', {}, guess), el('td', {}, mark(ok)))))));
+  $('#verdict').prepend(board);
+  announce(`Scoreboard: the culprit was ${t.root}. ` +
+    rows.map(([who, guess, ok]) => `${who}: ${guess}${ok === null ? '' : ok ? ', right' : ', wrong'}.`).join(' '));
+  enter([board], { duration: 600, easing: 'spring', y: 8, scale: .98 });
+  enter(board.querySelectorAll('td:last-child > span'), { delay: 250, stagger: 160, duration: 600, easing: 'spring', y: 0, scale: .5 });  // you, agent, no AI: one by one
+}
+
+// ---- running an outage ----------------------------------------------------------------
+
+async function handle(ev) {
+  switch (ev.type) {
+    case 'telemetry': await playIncident(ev); break;
+    case 'tool': logTool(ev); break;
+    case 'thinking': logThinking(ev.text); break;
+    case 'verdict': renderVerdict(ev); break;
+    case 'truth': renderTruth(ev); break;
+    case 'lab': labPhase(ev); break;
+    case 'lab_tick':
+      labTick(ev);
+      if (ev.k % 10 === 0) setStatus(`Recording the real system: tick ${ev.k + 1} of 120${ev.k < REAL_ONSET ? `; the fault starts at ${REAL_ONSET}` : '; the fault is on'}.`);
+      break;
+    case 'lab_after': if (ev.k % 6 === 0) setStatus(`Rolled back for real. Watching the running system: ${ev.k + 1} of 24 ticks.`); break;
+    case 'real_rollback': renderRealRollback(ev); break;
+    case 'duel': renderDuel(ev); break;
+    case 'error': logItem('error', [ev.message]); setStatus(ev.message, 'bad'); break;
+    case 'handoff':
+      // the reason may be a failed check, low confidence, or another service that explains more of the outage
+      logItem('alarm', [`${ev.from}'s answer does not stand (${ev.reason}). ${ev.to} takes over with a fresh investigation.`]);
+      announce(`${ev.from}'s answer does not stand. ${ev.to} takes over.`);
+      setAgent(`${shortModel(ev.to)} investigating`, true);
+      break;
+  }
+}
+
+const REAL_ONSET = 90;  // testbed/chaos.py's --onset: the tick the fault starts at
+
+/** One reading of the real system, drawn as it arrives: the charts move while the window records, instead of
+    appearing only once it is over. A missing reading (no request finished in the tick) holds the last one. */
+function labTick(ev) {
+  const lab = state.lab ?? { series: Object.fromEntries(graph.services.map((s) => [s, Object.fromEntries(META.metrics.map((m) => [m, []]))])) };
+  for (const s of graph.services) {
+    for (const m of META.metrics) lab.series[s][m].push(ev.sample[s]?.[m] ?? lab.series[s][m].at(-1) ?? 0);
+  }
+  // the baseline settles before the fault, exactly as the alarm measures it
+  const stats = ev.k < REAL_ONSET || !lab.stats ? baselineStats(lab.series) : lab.stats;
+  state = { ...state, lab: { ...lab, stats } };
+  if (ev.k >= RECENT_TICKS) drawFrame(lab.series, stats, ev.k, null);
+}
+
+/** The chaos lab's progress, in the status line and the flight log. */
+function labPhase(ev) {
+  const say = {
+    starting: 'Starting a fresh cloud sandbox for the real system…',
+    up: 'Eight real services are up and taking requests. Recording the window.',
+    window: 'The window is recorded. Handing it to Claude…',
+    recorded: `The alarm fired at tick ${ev.alarm}. Claude gets the recorded window; the system keeps running.`,
+    rolling_back: `Rolling ${ev.service} back on the running system…`,
+    after_done: `Watched the running system after rolling back ${ev.service}. Judging…`,
+    no_suspect: 'The agent named no suspect, so nothing was rolled back.',
+  }[ev.phase];
+  if (ev.phase === 'rolling_back') state = { ...state, rollingBack: true };
+  if (!say) return;
+  setStatus(say);
+  if (ev.phase !== 'starting') logItem('alarm', [say]);
+}
+
+/** What rolling the answer back on the real system did: the proof by intervention. */
+function renderRealRollback(r) {
+  const box = el('div', { class: 'score' },
+    el('h3', {}, r.proves ? `Rolled back ${r.service} for real: the outage stopped` : `Rolled back ${r.service} for real: the outage kept going`),
+    el('p', {}, r.proves
+      ? 'Real requests on the running system got fast and healthy again: the answer is proven by intervention, not only by its evidence.'
+      : `Still alarming: ${r.still_alarming.join(', ')}. Undoing ${r.service} fixed nothing, so it was not the cause.`));
+  $('#verdict').prepend(box);
+  announce(box.textContent);
+  enter([box], { duration: 600, easing: 'spring', y: 8, scale: .98 });
+}
+
+/** Who won the duel, and the running score, which Moriarty learns from. */
+function renderDuel(d) {
+  const box = el('div', { class: 'score' },
+    el('h3', {}, d.sherlog_won ? 'Sherlog beat Moriarty' : 'Moriarty wins this one'),
+    !d.sherlog_won && d.handed_over && d.suspect_right
+      ? el('p', {}, 'Sherlog’s first suspect was right, but under 80% sure it handed the call to a person instead of guessing. A duel needs a committed answer.')
+      : null,
+    el('p', {}, `Duels so far: Sherlog ${d.score.sherlog}, Moriarty ${d.score.moriarty}. Moriarty plans its next outage from the last few.`));
+  $('#verdict').prepend(box);
+  announce(box.textContent);
+  enter([box], { duration: 600, easing: 'spring', y: 8, scale: .98 });
+}
+
+function begin(message, investigator) {
+  state = { ...freshState(), running: true, investigator };
+  fastForward = false;
+  seenPills = new Set();
+  setAgent(watching());
+  view = { ...view, picked: false };
+  $('#log').replaceChildren();
+  $('#verdict').replaceChildren(el('p', { class: 'empty' }, 'The agent is working on it…'));
+  $('#jumpVerdict').hidden = true;
+  onScreen(null);  // a replay names itself once its recording has loaded
+  drawMap();
+  setBusy(true);
+  setStatus(message);
+  // on a phone the controls fill the screen and the charts sit below them
+  if (PHONE.matches) $('#teleHead').scrollIntoView({ behavior: MOTION ? 'smooth' : 'auto', block: 'start' });
+}
+
+function end(message = 'Done. Break something else?', tone = 'ok') {
+  state = { ...state, running: false };
+  hideSkip();
+  setAgent(watching());
+  setBusy(false);
+  setStatus(message, tone);
+}
+
+function setBusy(busy) {
+  const focused = document.activeElement;
+  $('#go').disabled = busy || !META.live;
+  $('#goReal').disabled = busy || !META.real?.enabled;
+  $('#goMoriarty').disabled = busy || !META.real?.enabled;
+  $('#investigateBtn').disabled = busy || !META.live;
+  $('#randomReplay').disabled = busy || !replays.size;
+  for (const b of [...document.querySelectorAll('#replayPanel .cell'), $('#triageBtn'), $('#sampleUse'), $('#graphSampleUse')]) b.disabled = busy;  // each would redraw the charts
+  // disabling the focused button drops keyboard focus to the page; once the buttons work again it goes back,
+  // unless the viewer has moved on, and without scrolling, since they may be reading the verdict by then
+  if (busy && focused?.disabled) busyFocus = focused;
+  if (!busy && busyFocus && document.activeElement === document.body) busyFocus.focus({ preventScroll: true });
+  if (!busy) busyFocus = null;
+}
+
+async function readStream(res) {
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let cut;
+    while ((cut = buffer.indexOf('\n\n')) >= 0) {
+      const chunk = buffer.slice(0, cut);
+      buffer = buffer.slice(cut + 2);
+      if (chunk.startsWith('data: ')) await handle(JSON.parse(chunk.slice(6)));
+    }
+  }
+}
+
+/** Why the server refused a request. A proxy in front of it answers without JSON, so its refusals get a plain reason. */
+async function refusal(res) {
+  if (res.headers.get('content-type')?.includes('application/json')) return errorText(res);
+  return res.status === 413 ? 'That file is too big for the server. Trim it to the 10 minutes it needs.' : `Request failed (${res.status}).`;
+}
+
+/** A live investigation: POST `body` to `url`, then stream its events into the flight log and the verdict, over the
+    services `shows` names once the server has accepted the request. */
+async function runStream(url, body, message, doneMessage, shows = shopGraph) {
+  begin(message, shortModel(pick.model === 'auto' ? 'haiku' : pick.model));
+  try {
+    const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    if (!res.ok) throw new Error(await refusal(res));
+    useGraph(shows());
+    setAgent(watching());  // the graph may have changed (the real system has 8 services, not 11)
+    await readStream(res);
+    if (!state.verdictShown) throw new Error('The investigation stopped before it finished. Try again, or watch a recorded outage.');
+    end(doneMessage);
+  } catch (err) {
+    end(err.message || 'Something went wrong.', 'bad');
+  }
+}
+
+const runLive = () => runStream('/api/break', pick, `Breaking ${pick.service}… waiting for the alarm.`);
+let realPick = 'payments';
+const LAB_POLL_MS = 1000;
+const LAB_GIVE_UP_MS = 240_000;  // the sandbox stops itself at 280 s
+const LOST = 'Lost the connection to Sherlog. Check your network and try again.';
+const NET_TRIES = 5;
+const postJSON = (url, body) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+  .catch(() => { throw new Error(LOST); });  // a POST starts or moves a run, so it is never repeated blindly
+
+/** A poll that survives a few dropped connections (a phone changing networks, a laptop waking): reading is safe to repeat. */
+async function getPatiently(url) {
+  for (let tries = 1; ; tries++) {
+    try {
+      return await fetch(url);
+    } catch {
+      if (tries >= NET_TRIES) throw new Error(LOST);
+      await sleep(LAB_POLL_MS * tries);
+    }
+  }
+}
+
+/** Read the lab's new readings into the console until `until(event)` holds; returns where the next read starts. */
+async function pollLab(lab, start, until) {
+  const deadline = Date.now() + LAB_GIVE_UP_MS;
+  for (let next = start; ;) {
+    const res = await getPatiently(`/api/chaos/events?lab=${encodeURIComponent(lab)}&start=${next}`);
+    if (!res.ok) throw new Error(await refusal(res));
+    const polled = await res.json();
+    for (const ev of polled.events) {
+      await handle(ev);
+      if (ev.type === 'error') throw new Error(ev.message);
+      if (until(ev)) return polled.next;
+    }
+    next = polled.next;
+    if (Date.now() > deadline) throw new Error('The real system stopped answering. Try again, or watch a recorded outage.');
+    await sleep(LAB_POLL_MS);
+  }
+}
+
+/** The lab's investigation, polled until its end marker, each event handled as a stream's would be. */
+async function pollAgent(lab) {
+  const deadline = Date.now() + LAB_GIVE_UP_MS;
+  for (let next = 0; ;) {
+    const res = await getPatiently(`/api/chaos/agent?lab=${encodeURIComponent(lab)}&start=${next}`);
+    if (!res.ok) throw new Error(await refusal(res));
+    const polled = await res.json();
+    for (const ev of polled.events) {
+      if (ev.type === 'agent_end') return;
+      await handle(ev);
+    }
+    next = polled.next;
+    if (Date.now() > deadline) throw new Error('The investigation took too long. Try again, or watch a recorded outage.');
+    await sleep(LAB_POLL_MS);
+  }
+}
+
+/** The chaos lab in four short steps (no request stays open long): start a real system, watch it record, let
+    the agent investigate and roll its answer back for real, then judge whether the outage stopped. */
+async function runReal(moriarty = false) {
+  begin(moriarty ? 'Moriarty is choosing what to break, and how to hide it…' : `Breaking ${realPick} on a real system with ${pick.fault}…`,
+    shortModel(pick.model === 'auto' ? 'haiku' : pick.model));
+  try {
+    await handle({ type: 'lab', phase: 'starting' });
+    const res = moriarty
+      ? await postJSON('/api/moriarty', { model: pick.model })
+      : await postJSON('/api/chaos', { service: realPick, fault: pick.fault, model: pick.model });
+    if (!res.ok) throw new Error(await refusal(res));
+    const { lab, taunt } = await res.json();
+    if (moriarty) logItem('alarm', [`Moriarty broke something, and says: “${taunt}”`]);
+    useGraph(realGraph());
+    setAgent(watching());
+    let next = await pollLab(lab, 0, (ev) => ev.type === 'lab' && ev.phase === 'window');
+    const investigation = await postJSON('/api/chaos/investigate', { lab });
+    if (!investigation.ok) throw new Error(await refusal(investigation));
+    // a server with shared state runs the investigation in the background and the page polls it; else it streams
+    if (investigation.headers.get('content-type')?.includes('application/json')) await pollAgent(lab);
+    else await readStream(investigation);
+    if (!state.verdictShown) throw new Error('The investigation stopped before it finished. Try again, or watch a recorded outage.');
+    if (!state.rollingBack) { end('The agent named no suspect, so nothing was rolled back.'); return; }
+    next = await pollLab(lab, next, (ev) => ev.type === 'lab' && ev.phase === 'after_done');
+    const judged = await postJSON('/api/chaos/judge', { lab });
+    if (!judged.ok) throw new Error(await refusal(judged));
+    for (const ev of (await judged.json()).events) await handle(ev);
+    end(moriarty ? 'Done. Summon Moriarty again: it has learned from this one.' : 'Done. The answer was rolled back on the real system.');
+  } catch (err) {
+    end(err.message || 'Something went wrong.', 'bad');
+  }
+}
+
+async function runReplay(id) {
+  const ids = [...replays.keys()];
+  const chosen = id ?? ids[Math.floor(Math.random() * ids.length)];
+  if (!chosen) return;
+  for (const grid of document.querySelectorAll('#replayPanel [role="group"]')) press(grid, String(chosen));
+  const { label = `#${chosen}`, model } = replays.get(chosen) ?? {};
+  begin(`Replaying recorded outage ${label}…`, shortModel(model));
+  try {
+    const events = await getJSON(`/api/replays/${encodeURIComponent(chosen)}`);
+    useGraph(shopGraph());  // every recording is of the shop
+    // the replay list names the model that ran it; a server that does not still names it in the verdict event
+    const ran = model ?? events.find((ev) => ev.type === 'verdict')?.model ?? META.model;
+    state = { ...state, investigator: shortModel(ran) };
+    onScreen({ label, model: ran });
+    $('#skipBtn').classList.remove('off');
+    for (const ev of events) {
+      await handle(ev);
+      if (ev.type === 'verdict') hideSkip();
+      await sleep(fastForward ? 0 : REPLAY_DELAY_MS[ev.type] ?? 0);
+    }
+    end('Done. Replay another, or break something live.');
+  } catch (err) {
+    end(err.message || 'Could not load that outage.', 'bad');
+  }
+}
+
+// ---- your data: bring your own outage (docs/bring-your-own.md) ----------------------------
+
+/** The box holds the incident, wherever it came from; new text makes the last triage stale. */
+function setIncidentText(text, message) {
+  $('#dataText').value = text;
+  $('#triage').replaceChildren();
+  setStatus(message);
+}
+
+/** The pasted incident as JSON. Parsed here so a typo is caught before anything is sent. */
+function readIncident() {
+  const text = $('#dataText').value.trim();
+  if (!text) throw new Error('Paste an incident, open a file or use the sample first.');
+  let doc;
+  try { doc = JSON.parse(text); }
+  catch (err) { throw new Error(`That is not valid JSON: ${err.message}`); }
+  // the charts draw the four standard metrics; an upload with its own goes to the API, which takes it
+  if (doc && doc.metrics) throw new Error('This console draws latency, errors, cpu and memory only. Send an upload with its own "metrics" to POST /api/triage or /api/investigate.');
+  return doc;
+}
+
+const SAMPLES = {
+  shop: ['/api/sample-incident', 'Loaded the sample: a simulated outage with its culprit removed.'],
+  custom: ['/api/sample-incident?graph=custom', 'Loaded the custom-graph sample: six services of a simulated outage under ' +
+    'other names, with their own call graph in "calls" and the culprit removed.'],
+};
+
+async function useSample(kind) {
+  const [url, loaded] = SAMPLES[kind];
+  try {
+    setIncidentText(JSON.stringify(await getJSON(url)), `${loaded} Triage it, or investigate it with Claude.`);
+  } catch (err) {
+    setStatus(`Could not load the sample: ${err.message}`, 'bad');
+  }
+}
+
+async function openFile(input) {
+  const file = input.files[0];
+  if (!file) return;
+  try { setIncidentText(await file.text(), `Opened ${file.name}. Triage it, or investigate it with Claude.`); }
+  catch { setStatus(`Could not read ${file.name}.`, 'bad'); }
+}
+
+/** The no-AI checks on the incident: the server validates it, then its telemetry fills the charts and the map. */
+async function runTriage() {
+  $('#triage').replaceChildren();
+  setBusy(true);
+  try {
+    const doc = readIncident();
+    const res = await fetch('/api/triage', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(doc) });
+    if (!res.ok) throw new Error(await refusal(res));
+    const result = await res.json();
+    showUploaded(doc, result);
+    announce(renderTriage(result));
+    setStatus('Triage done.', 'ok');
+    $('#triage').scrollIntoView({ block: 'nearest', behavior: MOTION ? 'smooth' : 'auto' });  // below the fold on a laptop
+  } catch (err) {
+    setStatus(`Triage failed. ${err.message || 'Something went wrong.'}`, 'bad');
+  } finally {
+    setBusy(false);
+  }
+}
+
+/** The whole uploaded window on the charts and its services on the map, alarm marked, on the classic ranking's worst
+    metric unless the viewer chose one. */
+function showUploaded(doc, result) {
+  const { series } = doc;
+  useGraph(graphOf(doc));
+  // the charts now hold the upload, so the last outage's map tags, flight log and verdict go too
+  state = freshState();
+  seenPills = new Set();
+  onScreen(null);
+  $('#log').replaceChildren(BLANK.log.cloneNode(true));
+  $('#verdict').replaceChildren(BLANK.verdict.cloneNode(true));
+  drawMap();
+  const stats = baselineStats(series);
+  const last = series[graph.services[0]][META.metrics[0]].length - 1;
+  if (!view.picked) showMetric(result.zscore_ranking[0].metric);
+  // one still frame, drawn at once even while the motion is paused; bumping playId stops any playback still running
+  ++playId;
+  setLive(false);
+  drawFrame(series, stats, last, result.alarm);
+}
+
+/** The triage card; returns its summary for screen readers. */
+function renderTriage(t) {
+  const alarm = t.alarm === null
+    ? 'No alarm fired, so there is nothing for the agent to investigate. The rankings still order every service.'
+    : `The alarm fired at tick ${t.alarm}, ${clock(t.alarm * t.tick_seconds)} into the recording; the agent would see up to tick ${t.now}.`;
+  const rows = t.zscore_ranking.slice(0, TRIAGE_TOP).map((z, i) => el('tr', {}, el('td', {}, i + 1),
+    el('td', {}, z.service, el('small', {}, `${LABEL[z.metric]} · z ${z.z}`)), el('td', {}, t.robust_ranking[i])));
+  const blast = blastNote(t.blast, "Blast radius of the classic ranking's #1");  // the triage has no answer of its own
+  $('#triage').replaceChildren(el('div', { class: 'score' }, el('h3', {}, 'Triage · no AI'), el('p', {}, alarm),
+    el('table', { class: 'ranks' },
+      el('thead', {}, el('tr', {}, ['#', 'Classic z-score', 'Robust z-score'].map((h) => el('th', { scope: 'col' }, h)))),
+      el('tbody', {}, rows))), blast);
+  enter($('#triage').children, { duration: 600, stagger: 80, easing: 'quint', y: 8 });
+  return `Triage: ${alarm} Classic ranking: ${t.zscore_ranking[0].service} first; robust ranking: ${t.robust_ranking[0]} first. ${blast.textContent}`;
+}
+
+const runUpload = () => {
+  let incident;
+  try { incident = readIncident(); } catch (err) { setStatus(err.message, 'bad'); return; }
+  runStream('/api/investigate', { incident, model: pick.model }, 'Sending your telemetry to the agent…',
+    'Done. Nobody knows the true culprit of uploaded telemetry, so there is no scoreboard.', () => graphOf(incident));
+};
+
+// ---- stats and evidence -----------------------------------------------------------------
+
+const withCI = (share, ci) => (ci ? `${pct(share)} [${Math.round(ci[0] * 100)}–${Math.round(ci[1] * 100)}]` : pct(share));
+
+const pValue = (p) => (p < 0.001 ? 'p < 0.001' : `p = ${p.toFixed(3)}`);
+const wrongAnswers = (s) => Math.round(s.answered * (1 - s.right_when_answered));
+
+/** The strip leads with the public benchmark of real outages; the simulated one is under Evidence. The page's own
+ * markup holds the same text for the first paint, so no count-up: tests/test_site.py keeps the two equal. */
+function renderStats(r) {
+  if (!r) return;
+  const m = r.methods, vs = r.auto_vs.mmnsigma;
+  const lines = (node, ...texts) => node.replaceChildren(...texts.flatMap((t, i) => (i ? [el('br'), t] : [t])));
+  $('#statReal').textContent = pct(m.auto['AC@1']);
+  lines($('#statRealSub'), `${r.cases} held-out outages`, `on ${r.system_count} real systems`, `no AI, same data: ${pct(m.graph['AC@1'])}`);
+  $('#statPublished').textContent = pct(m.mmnsigma['AC@1']);
+  lines($('#statPublishedSub'), 'the best of six we re-ran', 'case by case, Sherlog', `leads ${vs.only_first_right} to ${vs.only_second_right}`);
+  $('#statCost').textContent = usd(r.agent.cost_usd_median);
+  lines($('#statCostSub'), 'median, cheap model first', `$${r.agent.cost_usd_total.toFixed(2)} for all ${r.cases}`);
+  $('#statNote').textContent = `${r.systems[0].toUpperCase()}${r.systems.slice(1)}; every method ran on the same cases. ` +
+    'Details and the simulated benchmark under Evidence.';
+}
+
+function table(head, rows) {
+  return el('table', { class: 'ev-table' },
+    el('thead', {}, el('tr', {}, head.map((h) => el('th', {}, h)))),
+    el('tbody', {}, rows.map((r) => el('tr', {}, r.map((c) => el('td', {}, c))))));
+}
+
+function methodRow(s) {
+  return [s.label, withCI(s.agent_ac1, s.agent_ac1_ci), pct(s.agent_ac3), `${s.answered} of ${s.outages}`, usd(s.median_cost_usd)];
+}
+
+/** The no-AI rules on the same outages as `s`: the classic z-score ranking, then the stronger ones the benchmark has. */
+function noAIRows(s) {
+  return [
+    ['No AI: rank services by z-score', s.baseline_ac1, s.baseline_ac1_ci, s.baseline_ac3],
+    ['No AI: robust z-score (median and MAD)', s.robust_ac1, s.robust_ac1_ci, s.robust_ac3],
+    ['No AI: call-graph rule', s.graph_ac1, s.graph_ac1_ci, s.graph_ac3],
+  ].filter(([, ac1]) => ac1 != null).map(([label, ac1, ci, ac3]) => [label, withCI(ac1, ci), pct(ac3), '–', '–']);
+}
+
+/** What the agent adds over the call-graph rule, which names the cause first nearly as often but always answers. */
+function graphTest(s, who) {
+  if (s.graph_mcnemar_p == null) return '';
+  return ` ${who} vs the call-graph rule: the agent alone was right in ${s.only_agent_right_vs_graph}, the rule alone in ${s.only_graph_right} ` +
+    `(exact McNemar test, ${pValue(s.graph_mcnemar_p)}). The rule always answers, so it was wrong in ${s.graph_wrong} of ${s.outages}; ` +
+    `the agent answered ${s.answered} and was wrong in ${wrongAnswers(s)}` +
+    (s.answered < s.outages ? `, handing the other ${s.outages - s.answered} to a human.` : '.');
+}
+
+function renderEvidence(ev) {
+  const agent = ev?.agent;
+  if (!agent?.outages) {
+    $('#evMethods').replaceChildren(el('p', {}, 'No benchmark runs yet.'));
+    return;
+  }
+  for (const n of document.querySelectorAll('.evN')) n.textContent = agent.outages;
+  const head = ['Method', 'Cause first', 'In top 3', 'Answered alone', 'Median cost'];
+  const ladder = ['one-shot', 'haiku', 'sonnet', 'agent', 'auto'].filter((v) => ev[v]?.outages === agent.outages);
+  const auto = ev.auto?.outages ? { ...ev.auto, label: `${ev.auto.label} (Opus needed in ${ev.auto.escalated_to_strong})` } : null;
+  $('#evMethods').replaceChildren(table(head,
+    [...noAIRows(agent), ...ladder.map((v) => methodRow(v === 'auto' ? auto : ev[v]))]));
+  $('#evTest').textContent = `Agent vs the z-score ranking on the same outages: the agent alone was right in ${agent.only_agent_right}, ` +
+    `the ranking alone in ${agent.only_baseline_right} (exact McNemar test, ${pValue(agent.mcnemar_p)}).` +
+    graphTest(agent, 'Agent') +
+    (agent.answers_checked ? ` Blast-radius check: ${agent.answers_explain_all} of the agent's ${agent.answers_checked} answers explain ` +
+      `every abnormal service through the call graph, and the check flags ${agent.baseline_wrong_caught} of the z-score ranking's ` +
+      `${agent.baseline_wrong} wrong answers.` : '');
+  const robust = ['no-logs'].filter((v) => ev[v]?.outages).map((v) => [`${ev[v].label} · ${ev[v].outages} outages`, ...methodRow(ev[v]).slice(1)]);
+  $('#evRobust').replaceChildren(robust.length ? table(head, robust) : el('p', {}, 'No robustness runs yet.'));
+  renderHard(ev, head);
+  $('#evFaults').replaceChildren(table(
+    ['Fault', 'Outages', 'Z-score cause first', 'Agent cause first'],
+    Object.entries(agent.by_fault).map(([f, g]) => [f, g.outages, pct(g.baseline_ac1), pct(g.agent_ac1)])));
+}
+
+/** The public benchmark of real outages, first: Sherlog against its own no-AI rule and the published methods. */
+function renderReal(r) {
+  if (!r) return;
+  for (const n of document.querySelectorAll('.realN')) n.textContent = r.cases;
+  // rounded half to even, as Python prints them, so the interval reads as docs/real-benchmark.md has it (88.5 -> 88)
+  const even = (x) => { const v = x * 100, n = Math.round(v); return v - Math.floor(v) === 0.5 && n % 2 ? n - 1 : n; };
+  const withRealCI = (m) => `${pct(m['AC@1'])} [${m['AC@1_ci95'].map(even).join('–')}]`;
+  $('#evReal').replaceChildren(table(['Method', 'Ranked first', 'In top 3', 'Avg@5'],
+    Object.values(r.methods).map((m) => [m.label, withRealCI(m), pct(m['AC@3']), m['Avg@5'].toFixed(2)])));
+  const pair = (k) => `${r.auto_vs[k].only_first_right} and ${r.auto_vs[k].only_second_right} (p = ${r.auto_vs[k].mcnemar_p.toExponential(1)})`;
+  $('#evRealTest').textContent = `Case by case, the agent was right where n-sigma was wrong in ${r.auto_vs.nsigma.only_first_right} outages, ` +
+    `and n-sigma right where the agent was wrong in ${r.auto_vs.nsigma.only_second_right} (exact McNemar test, ` +
+    `p = ${r.auto_vs.nsigma.mcnemar_p.toExponential(1)}); against multi-source n-sigma, ${pair('mmnsigma')}; against Sherlog's own ` +
+    `call-graph rule, with no AI, ${pair('graph')}. It answered ${r.agent.answered} of ${r.cases} on its own and handed the rest to a ` +
+    `person, for a median ${usd(r.agent.cost_usd_median)} an outage ($${r.agent.cost_usd_total.toFixed(2)} for all ${r.cases}).`;
+}
+
+function renderHard(ev, head) {
+  const hard = ev['hard-agent'];
+  if (!hard?.outages) { $('#evHard').replaceChildren(el('p', {}, 'No hard-mode runs yet.')); return; }
+  $('#hardN').textContent = hard.outages;
+  const methods = ['hard-one-shot', 'hard-haiku', 'hard-sonnet', 'hard-agent', 'hard-auto'].filter((v) => ev[v]?.outages)
+    .map((v) => methodRow(v === 'hard-auto' ? { ...ev[v], label: `${ev[v].label} (Opus needed in ${ev[v].escalated_to_strong})` } : ev[v]));
+  $('#evHard').replaceChildren(table(head, [...noAIRows(hard), ...methods]));
+  $('#evHardTest').textContent = `Opus agent vs the z-score ranking: the agent alone was right in ${hard.only_agent_right}, the ranking alone in ` +
+    `${hard.only_baseline_right} (exact McNemar test, ${pValue(hard.mcnemar_p)}).` + graphTest(hard, 'Opus agent');
+}
+
+function renderModels(ev) {
+  const items = ['auto', ...Object.keys(META.models)].map((k) => {
+    const s = ev?.[MODEL_VARIANT[k]];
+    return [k, MODEL_NAME[k].replace('Claude ', ''), s?.outages ? `${pct(s.agent_ac1)} · ${usd(s.median_cost_usd)}` : 'not benchmarked'];
+  });
+  const grids = [$('#modelGrid'), $('#dataModelGrid')];  // Live and Your data share one choice
+  const choose = (k) => {
+    pick = { ...pick, model: k };
+    for (const grid of grids) press(grid, k);
+    nameRun(state.running ? recorded : null);  // the header names the pick, unless a replay is playing
+    $('#modelDesc').textContent = `${MODEL_HINT[k]} Numbers: cause named first, median cost per outage on the simulated shop.`;
+  };
+  for (const grid of grids) choiceGrid(grid, items, pick.model, choose);
+  choose(pick.model);
+}
+
+// ---- start-up ---------------------------------------------------------------------------
+
+// the caught wrong answers are hard-mode runs too, listed apart
+const REPLAY_KINDS = { Normal: (r) => !r.hard, Hard: (r) => r.hard && !r.caught, Caught: (r) => r.caught };
+
+async function loadReplays() {
+  const list = await getJSON('/api/replays');
+  const first = (test) => list.find(test)?.id ?? Infinity;
+  const firstHard = first(REPLAY_KINDS.Hard), firstCaught = first(REPLAY_KINDS.Caught);
+  // numbered, never named: the culprit stays hidden so the guessing game still works; H = hard mode, C = caught
+  const label = (r) => (r.caught ? `C${r.id - firstCaught + 1}` : r.hard ? `H${r.id - firstHard + 1}` : `#${r.id}`);
+  replays = new Map(list.map((r) => [r.id, { label: label(r), model: r.model }]));
+  const play = (id) => runReplay(Number(id));
+  const kinds = Object.entries(REPLAY_KINDS).map(([name, test]) => [name, list.filter(test)]).filter(([, rows]) => rows.length);
+  $('#replayGrid').replaceChildren(...kinds.flatMap(([name, rows]) => {
+    const id = `h-${name.toLowerCase()}`;
+    const grid = el('div', { class: 'grid four', role: 'group', 'aria-labelledby': id });
+    choiceGrid(grid, rows.map((r) => [String(r.id), label(r)]), null, play);
+    roveGrid(grid);
+    return [el('h3', { class: 'sub', id }, `${name} · ${rows.length}`), grid];
+  }));
+  $('#allReplays > summary').textContent = `Every recorded outage · ${list.length}`;
+
+  const caught = list.filter(REPLAY_KINDS.Caught);
+  const starts = [[REPLAY_START, 'the classic ranking blames a victim'], [REPLAY_DECOY, 'hard mode: a decoy fools the ranking'],
+    [caught[0]?.id, 'caught: a wrong answer the rollback disproves']].filter(([id]) => replays.has(id));
+  choiceGrid($('#startHere'), starts.map(([id, text]) => [String(id), replays.get(id).label, text]), null, play);
+  const models = [...new Set(caught.map((r) => shortModel(r.model)))].join(' and ');
+  $('#replayCount').textContent = `${list.filter(REPLAY_KINDS.Normal).length} normal and ${list.filter(REPLAY_KINDS.Hard).length} hard-mode investigations` +
+    (caught.length ? `, plus ${caught.length} wrong answers by ${models},` : '');
+  if (caught.length) $('#replayLegend').append(' C = caught by the rollback.');
+}
+
+async function init() {
+  // the page comes into focus block by block; what is below the fold waits until it is scrolled to
+  enter(document.querySelectorAll('.top > *, #breakPanel > *, .stat, .note, #teleHead, #right > *'), { ...REVEAL, delay: 60 });
+  $('#agentDots').replaceChildren(...Array.from({ length: 25 }, (_, n) => el('i', { style: `--k:${Math.floor(n / 5) + (n % 5)}` })));  // k: diagonal
+  placeInks();
+  document.fonts?.ready.then(placeInks);
+  addEventListener('resize', placeInks);
+  $('#themeBtn').addEventListener('click', () => toggleTheme(paint));  // the charts read their colours from the theme
+  for (const b of document.querySelectorAll('[data-view]')) b.addEventListener('click', () => showView(b.dataset.view));
+  arrowKeys($('[role="tablist"]'), [...document.querySelectorAll('[role="tab"]')], { ArrowRight: 1, ArrowLeft: -1 });
+  $('#pauseBtn').hidden = !MOTION;  // with reduced motion nothing moves, so there is nothing to pause
+  $('#pauseBtn').addEventListener('click', toggleStill);
+  $('#skipBtn').addEventListener('click', skipToVerdict);
+  $('#realLink').addEventListener('click', (e) => { e.preventDefault(); showView('evidence'); $('#h-real').focus(); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && hover) { hover = null; paint(); } });  // Esc hides the chart readout
+  try {
+    META = await getJSON('/api/meta');
+  } catch (err) {
+    setStatus(`Could not reach the server: ${err.message}`, 'bad');
+    return;
+  }
+  choiceGrid($('#svcGrid'), META.services.map((s) => [s, s]), pick.service, (s) => { pick = { ...pick, service: s }; press($('#svcGrid'), s); });
+  choiceGrid($('#faultGrid'), Object.keys(META.faults).map((f) => [f, f, FAULT_SHORT[f] ?? '']), pick.fault,
+    (f) => { pick = { ...pick, fault: f }; press($('#faultGrid'), f); describeFault(); });
+  describeFault();
+  choiceGrid($('#modeGrid'), [['normal', 'Normal', 'one clean fault'], ['hard', 'Hard', 'a decoy, fewer logs']], 'normal',
+    (m) => { pick = { ...pick, hard: m === 'hard' }; press($('#modeGrid'), m); });
+  renderStats(META.real_benchmark);
+  renderEvidence(META.evidence);
+  renderReal(META.real_benchmark);
+  renderModels(META.evidence);
+  useGraph(shopGraph());  // the map, the telemetry rows and the header's count of services
+  revealOnScroll(document.querySelectorAll('#mapHead, .map-wrap, .how, #evidence > *'));  // once the telemetry has pushed them down
+  runIdle();
+  $('#go').addEventListener('click', runLive);
+  $('#phoneReplay').addEventListener('click', () => runReplay(REPLAY_START));
+  if (META.real?.enabled) {
+    $('#realLab').hidden = false;
+    choiceGrid($('#realSvcGrid'), META.real.services.map((s) => [s, s]), realPick, (s) => { realPick = s; press($('#realSvcGrid'), s); });
+    $('#goReal').addEventListener('click', () => runReal(false));
+    $('#goMoriarty').addEventListener('click', () => runReal(true));
+  }
+  $('#randomReplay').addEventListener('click', () => runReplay(null));
+  // the first-screen button lives in the flight log, which a run clears and an upload puts back as a copy. Clearing
+  // it would drop keyboard focus to the page, so focus moves to the log the run starts filling
+  $('#log').addEventListener('click', (e) => {
+    if (!e.target.closest('#replayStart')) return;
+    runReplay(REPLAY_START);  // clears the log before its first wait
+    $('#log').focus({ preventScroll: true });
+  });
+  new IntersectionObserver(([e]) => { if (e.isIntersecting) $('#jumpVerdict').hidden = true; }).observe($('#verdict'));
+  $('#sampleUse').addEventListener('click', () => useSample('shop'));
+  $('#graphSampleUse').addEventListener('click', () => useSample('custom'));
+  $('#dataFile').addEventListener('change', (e) => openFile(e.target));
+  $('#dataText').addEventListener('input', () => $('#triage').replaceChildren());
+  $('#triageBtn').addEventListener('click', runTriage);
+  $('#investigateBtn').addEventListener('click', runUpload);
+  $('#investigateHint').textContent = META.live
+    ? 'Claude investigates with the same read-only tools. It uses one of your live runs; the triage is free.'
+    : 'Live mode is off on this server, so only the triage works here.';
+  try { await loadReplays(); } catch { /* replays are optional */ }
+  setBusy(false);
+  if (!META.live) setStatus('Live mode is off on this server. Open Replay to watch a recorded outage.');
+  openFromLink();
+}
+
+/** Links from the story page and the docs: /console#replay, #evidence, #data, #replay/41 to play outage 41, or
+    #real for the real-system lab. */
+function openFromLink() {
+  const [view, number] = location.hash.slice(1).split('/');
+  if (view === 'real' && META.real?.enabled) {
+    showView('live');
+    $('#realLab').scrollIntoView({ behavior: MOTION ? 'smooth' : 'auto', block: 'center' });
+    $('#goReal').focus({ preventScroll: true });
+    return;
+  }
+  if (!['live', 'replay', 'evidence', 'data'].includes(view)) return;
+  showView(view);
+  if (view === 'replay' && replays.has(Number(number))) runReplay(Number(number));
+}
+
+init();
+</script>
+</body>
+</html>

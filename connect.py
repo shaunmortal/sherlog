@@ -1,0 +1,93 @@
+"""Sherlog on a team's own monitoring: query a Prometheus-compatible store (Prometheus, Mimir, Thanos,
+VictoriaMetrics, Grafana Cloud, ...) for the 10 minutes before an alert, and turn the answers into the same incident
+document an upload is (promdoc.py, shared with scripts/prom_to_sherlog.py). Configured by environment, so no address
+or secret lives in the repository:
+
+    SHERLOG_PROM_URL     the store's base URL, e.g. https://prometheus.example.com
+    SHERLOG_PROM_TOKEN   optional bearer token
+    SHERLOG_PROM_CONFIG  JSON: {"queries": {"latency_ms": PromQL, "error_rate": ..., "cpu_pct": ..., "memory_mb": ...},
+                         "service_label": "service", "calls": {"svc": ["services it calls"]}, "rename": {...}}
+
+Each query returns one series per service, labelled with service_label (for example `sum by (service) (...)`).
+"""
+from __future__ import annotations
+
+import json
+import os
+import urllib.parse
+import urllib.request
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+
+import promdoc
+import sim
+
+QUERY_TIMEOUT_SECONDS = 15
+MAX_ANSWER_BYTES = 5_000_000          # one query's answer; ten minutes of a few dozen series is far less
+STEP_SECONDS = sim.TICK_SECONDS
+WINDOW_SECONDS = sim.WINDOW_TICKS * sim.TICK_SECONDS
+
+Fetch = Callable[[str], dict]         # a query_range URL -> its parsed JSON answer
+
+
+@dataclass(frozen=True)
+class Source:
+    url: str
+    queries: Mapping[str, str]
+    service_label: str = "service"
+    calls: Mapping[str, list[str]] | None = None
+    rename: Mapping[str, str] = field(default_factory=dict)
+    token: str | None = None
+
+
+def source_from_env(env: Mapping[str, str] = os.environ) -> Source | None:
+    """The team's store as configured, None when no store is configured, ValueError when the config is wrong."""
+    url = env.get("SHERLOG_PROM_URL", "").strip().rstrip("/")
+    if not url:
+        return None
+    if not url.startswith(("https://", "http://")):
+        raise ValueError("SHERLOG_PROM_URL must start with https:// or http://")
+    try:
+        config = json.loads(env.get("SHERLOG_PROM_CONFIG") or "{}")
+    except ValueError as exc:
+        raise ValueError(f"SHERLOG_PROM_CONFIG is not valid JSON: {exc}") from None
+    queries = config.get("queries") or {}
+    missing = [m for m in sim.METRICS if not isinstance(queries.get(m), str) or not queries[m].strip()]
+    if missing:
+        raise ValueError(f"SHERLOG_PROM_CONFIG needs a PromQL query for {', '.join(missing)}")
+    return Source(url=url, queries={m: queries[m] for m in sim.METRICS},
+                  service_label=str(config.get("service_label") or "service"), calls=config.get("calls"),
+                  rename=dict(config.get("rename") or {}), token=env.get("SHERLOG_PROM_TOKEN") or None)
+
+
+def query_url(source: Source, promql: str, start: float, end: float) -> str:
+    params = urllib.parse.urlencode({"query": promql, "start": f"{start:.3f}", "end": f"{end:.3f}",
+                                     "step": f"{STEP_SECONDS}s"})
+    return f"{source.url}/api/v1/query_range?{params}"
+
+
+def http_fetch(source: Source) -> Fetch:
+    """GET a query_range URL with the source's token; refuses an answer too large to be ten minutes of data."""
+    headers = {"Accept": "application/json", **({"Authorization": f"Bearer {source.token}"} if source.token else {})}
+
+    def get(url: str) -> dict:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=QUERY_TIMEOUT_SECONDS) as res:
+            body = res.read(MAX_ANSWER_BYTES + 1)
+        if len(body) > MAX_ANSWER_BYTES:
+            raise ValueError("the store's answer is too large for one 10-minute window")
+        return json.loads(body)
+
+    return get
+
+
+def fetch_document(source: Source, end: float, fetch: Fetch | None = None) -> dict:
+    """The incident document for the 10 minutes ending at `end` (unix seconds), checked as an upload is."""
+    get = fetch or http_fetch(source)
+    services = tuple(source.calls) if source.calls else sim.SERVICES
+    start = end - WINDOW_SECONDS
+    series: dict = {}
+    for metric in sim.METRICS:
+        # a step of margin on each side, so resampling has a sample at both edges of the window
+        answer = get(query_url(source, source.queries[metric], start - STEP_SECONDS, end + STEP_SECONDS))
+        series = {**series, **promdoc.load_matrix(answer, metric, source.service_label, dict(source.rename), services)}
+    return promdoc.convert(series, end, dict(source.calls) if source.calls else None)

@@ -1,0 +1,76 @@
+# Sherlog
+
+> An AI on-call investigator for microservice outages that has to prove its answer. Claude investigates with read-only tools and cites the tool calls behind each suspect; plain code checks every citation, a blast-radius check asks whether the answer explains every broken service, and a replay with the answer rolled back shows whether the outage stops. Below 80% confidence or with an unverified citation, it hands the outage to a human.
+
+Headline: on 252 held-out real outages of a public benchmark (three real microservice systems of 12, 15 and 68 services, each broken on purpose by a known fault), Sherlog's auto route (Claude Haiku 5.5, Claude Opus 5.5 when needed) ranked the root cause first in 92% (95% CI 88-95%). The best published methods, re-run on the same cases with the benchmark's own runner, scored 80% (n-sigma) and 81% (multi-source n-sigma), BARO 29%; Sherlog's own no-AI call-graph rule scored 83% on the same inputs. Case by case against n-sigma: 40 outages only Sherlog got right, 9 only n-sigma (exact McNemar p = 9.3e-6). Median cost $0.0024 an outage. Scored by the benchmark's own evaluator; one live run per case.
+
+Data: RCAEval benchmark, MIT licence, <https://huggingface.co/datasets/phamquiluan/RCAEval>
+
+Quoting the controlled benchmark: it (132 normal and 44 hard-mode outages, with a decoy in hard mode) runs on a simulated 11-service shop that this project wrote, which is what makes the decoy mode and the rollback replay possible. For accuracy on real systems, quote the 252 real outages.
+
+Everything here is free and needs no key, except live investigations (POST /api/break and /api/investigate), which call Claude and are limited to 6 an hour per visitor and 200 a day.
+
+## Pages
+
+- [Story page](https://sherlog-jade.vercel.app/): what Sherlog does, told with a recorded outage, a guessing game and the benchmark
+- [Console](https://sherlog-jade.vercel.app/console): break a service live, replay a recorded outage for free ([#41](https://sherlog-jade.vercel.app/console#replay/41) is the walk-through), read the evidence, upload your own telemetry
+- [Status](https://sherlog-jade.vercel.app/status): live mode, recorded outages, today's live runs and the deployed version
+- [Docs](https://sherlog-jade.vercel.app/guide): the docs below, rendered on the site, each at `/guide/{page}`
+- [API reference](https://sherlog-jade.vercel.app/reference): every route, generated from the code; the schema itself is at [/openapi.json](https://sherlog-jade.vercel.app/openapi.json), and [Swagger UI](https://sherlog-jade.vercel.app/docs) tries each route
+
+## Docs
+
+Each page is the repository's markdown (docs/*.md, and the README's "How it works"), rendered on the site:
+
+- [How it works](https://sherlog-jade.vercel.app/guide/how-it-works): the alarm, the agent and its read-only tools, the citation verifier, the 80% rule, the blast radius and the rollback replay
+- [Real outages](https://sherlog-jade.vercel.app/guide/real-benchmark): the public benchmark of 252 held-out real outages: the protocol and every table
+- [A real running system](https://sherlog-jade.vercel.app/guide/real-system): 30 outages on eight real services, with real faults and real rollbacks
+- [MCP connector](https://sherlog-jade.vercel.app/guide/mcp): how to connect, each tool with an example call and answer
+- [Bring your own outage](https://sherlog-jade.vercel.app/guide/bring-your-own): the upload format, its checks and limits, and a converter for metric range-query exports
+- [Open-weights models](https://sherlog-jade.vercel.app/guide/open-model): two open-weights models behind the same gate
+- [Reproducibility](https://sherlog-jade.vercel.app/guide/reproducibility): every recorded run re-run from its seed, and a mutation check
+
+## MCP connector
+
+- Endpoint: `https://sherlog-jade.vercel.app/mcp`, the Model Context Protocol over Streamable HTTP: JSON-RPC 2.0, one JSON answer per POST, no session, no authentication. Protocol revisions 2026-07-28 (per-request metadata, `server/discover`) and 2025-03-26 to 2025-11-25 (`initialize` handshake).
+- Claude Code: `claude mcp add --transport http sherlog https://sherlog-jade.vercel.app/mcp`
+- Investigate an outage with your own model, checked by Sherlog's code: pass the same `incident` (`{"recorded": 41}`, `{"sample": "shop"}`, `{"sample": "custom"}` or `{"document": ...}`) to `top_anomalies`, `get_metric`, `get_logs` and `get_dependencies` (each result starts with a citation id, a hash of the call, so no state is kept), then `check_answer` (re-runs every cited call, verifies each suspect, applies the 80% confidence rule, the blast radius and, for simulated outages, the rollback replay, and says ship or hand to a human) and `reveal_truth` (a recorded outage's real cause, to score the run). The prompt `investigate_outage` (argument `outage`: a recorded number, `shop` or `custom`) gives the steps; in Claude Code, `/mcp__sherlog__investigate_outage 41`.
+- Other tools, all free and read-only, none calling Claude: `list_recorded_outages` (the recorded investigations, numbered), `get_recorded_verdict` (one investigation: tool calls, verdict, citation checks, blast radius, rollback, truth), `triage_incident` (the no-AI checks on a sherlog-incident/1 document), `sample_incident` (a sample document, shop or custom call graph), `benchmark_summary` (the real outages first, then the controlled benchmark, with their caveats)
+- [docs/mcp.md](https://github.com/shaunmortal/sherlog/blob/main/docs/mcp.md): how to connect, each tool with an example call and answer
+
+## HTTP API
+
+- `GET /api/health`: live mode, recorded outages, today's live runs, version
+- `GET /api/meta`: the shop's services, call graph, faults and metrics, the models and the benchmark tables
+- `GET /api/replays`: the recorded outages, numbered, with hard mode, caught and model
+- `GET /api/replays/{number}`: one recorded investigation's events, as a live run streams them
+- `GET /api/sample-incident?graph=shop|custom`: a sample upload, culprit removed
+- `POST /api/triage`: the no-AI checks on an upload: alarm, z-score and robust rankings, blast radius
+- `POST /api/investigate`: the agent on an upload, as server-sent events (live, rate limited)
+- `POST /api/break`: break a service in a fresh simulated shop and stream the investigation (live, rate limited)
+- `POST /api/chaos`: start a real running system (eight processes in a Vercel Sandbox) with a fault in one service; returns a signed lab token (live, rate limited, off unless the server enables it)
+- `POST /api/moriarty`: Moriarty, a villain agent, designs the outage (service, fault, a harmless decoy) to fool Sherlog, learning from past duels; the run then follows the same lab steps, and the judge step reveals the plan and the duel score
+- `GET /api/chaos/events?lab=…&start=…`: the real system's readings since a line, and where to read next
+- `POST /api/chaos/investigate`: once the window is recorded, the agent investigates it as server-sent events, then its answer is rolled back on the running system
+- `POST /api/hooks/alertmanager`: an Alertmanager webhook (Bearer SHERLOG_HOOK_SECRET); the firing group is investigated on the team's own Prometheus and the verdict goes to Slack
+- `GET /incidents/{incident_id}?t=…`: a reported verdict, from the signed link in its Slack message
+- `POST /incidents/{incident_id}/feedback`: the team's answer on it: right, or wrong and what it really was
+- `POST /api/slack/test`: send one "connected" message to the team's Slack channel (at most once an hour)
+- `GET /api/chaos/agent?lab=…&start=…`: where the server keeps shared state, the investigation's events as it records them (polled instead of streamed)
+- `POST /api/chaos/judge`: once the rollback's readings are in, whether the outage stopped, and the truth
+- `POST /mcp`: the MCP endpoint above
+- `GET /llms.txt`: this file
+
+## Upload format
+
+- `sherlog-incident/1`: 10 minutes at one reading every 5 s (120 ticks) of `latency_ms`, `error_rate`, `cpu_pct` and `memory_mb` for every service, optional log lines, and an optional call graph in `calls` (2 to 80 services under their own names; without it, the shop's 11), and optional own metric names in `metrics` (then each service reports one or more of them). Bodies over 2 MB get a 413; a bad document gets a 422 naming the field.
+- [docs/bring-your-own.md](https://github.com/shaunmortal/sherlog/blob/main/docs/bring-your-own.md): the format, its checks and limits, and a converter for metric range-query exports
+
+## Code and evidence
+
+- [Repository](https://github.com/shaunmortal/sherlog): Python and FastAPI, MIT License
+- [README](https://github.com/shaunmortal/sherlog#readme): how it works and every results table
+- [docs/real-benchmark.md](https://github.com/shaunmortal/sherlog/blob/main/docs/real-benchmark.md): the real outages: the protocol and every table
+- [runs/real-benchmark/results.json](https://github.com/shaunmortal/sherlog/blob/main/runs/real-benchmark/results.json): every real-outage number, recomputed from the run records by `python scripts/benchmark/report.py` with no API calls
+- [runs/evidence.json](https://github.com/shaunmortal/sherlog/blob/main/runs/evidence.json): every controlled-benchmark number, recomputed from the recorded runs by `python bench.py --report` with no API calls
+- [runs/](https://github.com/shaunmortal/sherlog/tree/main/runs): every recorded investigation, with each tool call and the model's reasoning

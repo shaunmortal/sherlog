@@ -1,0 +1,20 @@
+# never upload secrets or local tooling (docs/ and README.md stay: the server renders them at /guide)
+.env
+.env.*
+!.env.example
+.venv
+__pycache__
+.pytest_cache
+.vercel
+media
+test_core.py
+tests
+.github
+requirements-dev.txt
+.claude
+scripts
+# the testbed's batch runner and reports stay local; the chaos lab ships the real system it runs in a sandbox
+testbed/run.py
+testbed/report.py
+testbed/prom.py
+runs/real
