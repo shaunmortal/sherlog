@@ -9,18 +9,20 @@
 
 <p align="center"><b>When an app breaks, Sherlog finds the culprit, and proves it by undoing it.</b></p>
 
+
 Apps are made of small services that call each other. When one breaks, everything that depends on it turns red too, and the loudest is often only a victim: in 252 real outages, the most abnormal service was not the cause about 1 time in 5. Undo the wrong one and the outage goes on.
 
-Sherlog sends a Claude agent to investigate with read-only tools. It must cite the tool calls behind every suspect, plain code checks them, and then the answer is **rolled back to see whether the outage stops**: in a simulated shop, and now on a **real running system** in a cloud sandbox that you can break yourself. When it is not sure, it hands the case to a person instead of guessing.
+Sherlog sends a Claude agent to investigate with read-only tools. It must cite the tool calls behind every suspect, plain code checks them, and then the answer is **rolled back to see whether the outage stops**: in a simulated shop, and on a **real running system** in a cloud sandbox that you can break yourself, or let **Moriarty**, a villain AI, break to fool it. When it is not sure, it hands the case to a person instead of guessing. On your own stack, it takes alerts from Alertmanager, reads your Prometheus, and posts the verified culprit to Slack.
 
 | | |
 |---|---|
 | **92% vs 83%** | the true cause ranked first on 252 real outages of a public benchmark, with the AI vs the same data and no AI (p = 3.0e-6); the best published method we re-ran gets 81%, without the call graph or the log text |
+| **79.1% · 70.5%** | the true cause ranked first on a bank's and an ISP's production telemetry (158 and 78 injected faults), against 65.8% and 57.7% for the no-AI rule on the same data; a method trained on the bank's labelled faults gets 84% |
 | **0 of 10** | rollbacks of the wrong service that stopped the outage on a real 8-service system; rolling back the true cause stopped it in 27 of 29 |
 | **97%** | right when it answered on its own (208 of 214); the 38 it was unsure about went to a person |
 | **$0.0024** | median cost per real outage |
 
-**Try it:** [Break a real system](https://sherlog-jade.vercel.app/console#real) (about 2 minutes) · [Watch it solve an outage](https://sherlog-jade.vercel.app/console#replay/41) (11 s, free) · [Watch it catch a wrong answer](https://sherlog-jade.vercel.app/console#replay/177) · [What's new](CHANGELOG.md) · [Limitations](#limitations)
+**Try it:** [Break a real system](https://sherlog-jade.vercel.app/console#real) (about 2 minutes) · [Summon Moriarty](https://sherlog-jade.vercel.app/console#real) · [Watch it solve an outage](https://sherlog-jade.vercel.app/console#replay/41) (11 s, free) · [Watch it catch a wrong answer](https://sherlog-jade.vercel.app/console#replay/177) · [Run it on your stack](docs/production.md) · [What's new](CHANGELOG.md) · [Limitations](#limitations)
 
 <p align="center">
   <a href="https://sherlog-jade.vercel.app"><img src="https://img.shields.io/badge/Story_page-sherlog--jade.vercel.app-1a2ffb?style=for-the-badge&amp;labelColor=2b2e3a" alt="The story page at sherlog-jade.vercel.app" height="36"></a>&nbsp;&nbsp;
@@ -37,22 +39,22 @@ Sherlog sends a Claude agent to investigate with read-only tools. It must cite t
 <p align="center"><a href="https://youtu.be/UfL1R6MzmKQ"><picture><source media="(prefers-color-scheme: dark)" srcset="media/video-thumb-dark.jpg"><img src="media/video-thumb-light.jpg" alt="Play the demo video, 2:48. Its frame shows the shop's call graph after outage #41: the answer, cache, explains all four red services, with cart, checkout and frontend ticked." width="900"></picture></a></p>
 <p align="center"><a href="https://youtu.be/UfL1R6MzmKQ"><b>▶&nbsp;Watch the 2:48 demo</b></a></p>
 
-<p align="center"><sub>The real-outage numbers are in <a href="runs/real-benchmark/results.json"><code>runs/real-benchmark/results.json</code></a> and the controlled benchmark's in <a href="runs/evidence.json"><code>runs/evidence.json</code></a>, both recomputed from the recorded runs with no API key.</sub></p>
+<p align="center"><sub>The real-outage numbers are in <a href="runs/real-benchmark/results.json"><code>runs/real-benchmark/results.json</code></a>, the production-data numbers in <a href="runs/dejavu/results.json"><code>runs/dejavu/results.json</code></a> and the controlled benchmark's in <a href="runs/evidence.json"><code>runs/evidence.json</code></a>, all recomputed from the recorded runs with no API key.</sub></p>
 
-**Contents:** [At a glance](#at-a-glance) · [Real outages](#real-outages-a-public-benchmark) · [Evaluate it in 5 minutes](#evaluate-it-in-5-minutes) · [See it work](#see-it-work) · [Who it is for](#who-it-is-for) · [What's new](#whats-new-here) · [Try it in 30 seconds](#try-it-in-30-seconds) · [How it works](#how-it-works) · [Controlled benchmark](#the-controlled-benchmark-decoy-mode-rollback-replay) · [Accessibility](#accessibility) · [Reliability](#reliability) · [Bring your own outage](#bring-your-own-outage) · [MCP](#use-it-from-claude-mcp) · [Docs](#docs) · [Reproduce](#reproduce) · [Layout](#repository-layout) · [Limitations](#limitations) · [How it was built](#how-it-was-built)
+**Contents:** [At a glance](#at-a-glance) · [Real outages](#real-outages-a-public-benchmark) · [Real companies' data](#real-companies-production-data) · [A real running system](#a-real-running-system-with-real-rollbacks) · [Run it on your stack](#run-it-on-your-own-stack) · [Evaluate it in 5 minutes](#evaluate-it-in-5-minutes) · [See it work](#see-it-work) · [How it works](#how-it-works) · [Controlled benchmark](#the-controlled-benchmark) · [Bring your own outage](#bring-your-own-outage) · [MCP](#use-it-from-claude-mcp) · [Docs](#docs) · [Reproduce](#reproduce) · [Layout](#repository-layout) · [Limitations](#limitations) · [Built with](#built-with)
 
 ---
 
 ## At a glance
 
-Sherlog was built from scratch: the first version on Nov 14 and 15 (IST), then everything in [CHANGELOG.md](CHANGELOG.md) from Dec 1, with Claude Code as an AI pair programmer and Claude Haiku, Sonnet and Opus 5.5 inside the product. [How it was built](#how-it-was-built) has the dated log, from the first test run to the last review fix. In short:
+Sherlog was built from scratch, with Claude Code as an AI pair programmer and Claude Haiku, Sonnet and Opus 5.5 inside the product: the first version on Nov 14 and 15, 2026 ([how it was built](docs/how-it-was-built.md)), then everything in the [changelog](CHANGELOG.md) from Dec 1. In short:
 
 | Area | What it does, and where to check |
 |---|---|
-| **Innovation and real-world&nbsp;impact** | A Claude agent investigates with read-only tools and must cite the tool calls behind each suspect. Plain code checks every citation, and a replay with the answer rolled back tests it. **On 252 real outages of a public benchmark it ranked the root cause first in 92%, against 80–81% for the best of six published methods re-run on the same cases (against n-sigma, case by case, 40 to 9, p = 9.3e-6) and 83% for the same inputs without the AI**, for a median $0.0024 an outage. In the controlled benchmark's hard mode, the Opus agent named the cause first in 43 of 44 and never answered wrong.<br>**Check it:** [Real outages](#real-outages-a-public-benchmark) · [What's new](#whats-new-here) · [How it works](#how-it-works) · [a caught wrong answer](https://sherlog-jade.vercel.app/console#replay/177) |
-| **AI integration and responsible&nbsp;use** | The agent's tools are read-only, and it answers only when its top suspect's citations pass a plain-code check and it is at least 80% confident; anything less goes to a human. On the 252 real outages it answered 214, 208 of them right, and handed the other 38 to a human. The customer update it drafts names no internal services and does not speculate.<br>**Check it:** [How it works](#how-it-works) · [the stricter verifier](CHANGELOG.md) · [a caught wrong answer](https://sherlog-jade.vercel.app/console#replay/177) |
-| **Technical&nbsp;implementation** | Live, with a status page and a health endpoint. All 183 recorded investigations replay with no API key; live runs are rate-limited and fail with a clear reason; 1,829 tests and 73 browser checks run in CI on every push, 1,285 of them in a reproducibility suite that re-runs all 1,100 recorded runs from their seeds; every response carries a strict content security policy and the usual security headers; every real-outage number recomputes from the committed run records with no key; an MCP connector at `/mcp` lets Claude use it as a tool; a scheduled uptime check covers the pages, the health endpoint, MCP and the security headers.<br>**Check it:** [Live site](https://sherlog-jade.vercel.app) · [`/status`](https://sherlog-jade.vercel.app/status) · [`/api/health`](https://sherlog-jade.vercel.app/api/health) · [CI](https://github.com/shaunmortal/sherlog/actions/workflows/tests.yml) · [uptime check](.github/workflows/uptime.yml) · [Reliability](#reliability) |
-| **User&nbsp;experience** | A scroll story you can play: guess which service broke, then watch the agent investigate, check and roll back; the story page's results and the console's evidence lead with the real outages. Built to WCAG 2.2 AA, with 0 axe-core violations on the story page, the console and the status page, in both themes, at desktop and phone sizes; full keyboard use, screen-reader announcements and pausable motion.<br>**Check it:** [Story page](https://sherlog-jade.vercel.app) · [Console](https://sherlog-jade.vercel.app/console) · [Accessibility](#accessibility) |
+| **Innovation and real-world&nbsp;impact** | A Claude agent investigates with read-only tools and must cite the tool calls behind each suspect. Plain code checks every citation, and a rollback tests the answer, replayed or for real. **On 252 real outages of a public benchmark it ranked the root cause first in 92%, against 80–81% for the best of six published methods re-run on the same cases (against n-sigma, case by case, 40 to 9, p = 9.3e-6) and 83% for the same inputs without the AI**, for a median $0.0024 an outage. On two real companies' production telemetry it beat the no-AI rule on the same data, 79.1% to 65.8% (a bank) and 70.5% to 57.7% (an ISP), though a method trained on the bank's labelled faults does better (84%).<br>**Check it:** [Real outages](#real-outages-a-public-benchmark) · [Real companies' data](#real-companies-production-data) · [How it works](#how-it-works) · [a caught wrong answer](https://sherlog-jade.vercel.app/console#replay/177) |
+| **AI integration and responsible&nbsp;use** | The agent's tools are read-only, and it answers only when its top suspect's citations pass a plain-code check and it is at least 80% confident; anything less goes to a human. On the 252 real outages it answered 214, 208 of them right, and handed the other 38 to a human. A second agent, **Moriarty**, attacks it: it designs real outages with decoys to fool Sherlog, and plain code checks every plan is fair. The customer update it drafts names no internal services, and code flags one that does.<br>**Check it:** [How it works](#how-it-works) · [Moriarty](#a-real-running-system-with-real-rollbacks) · [the stricter verifier](CHANGELOG.md) |
+| **Technical&nbsp;implementation** | Live, with a status page and a health endpoint. A chaos lab runs eight real services in a Vercel Sandbox and rolls answers back for real, in short polled requests so nothing hangs. On your stack: Alertmanager in, Prometheus read, Slack out, every verdict and the team's feedback in Postgres, limits shared through Redis. All 183 recorded investigations replay with no API key; 1,888 tests and 73 browser checks run in CI on every push, 1,285 of them re-running all 1,100 recorded runs from their seeds; a strict content security policy on every response; every real-outage number recomputes from committed records with no key; an MCP connector at `/mcp`.<br>**Check it:** [Live site](https://sherlog-jade.vercel.app) · [`/status`](https://sherlog-jade.vercel.app/status) · [Run it on your stack](docs/production.md) · [CI](https://github.com/shaunmortal/sherlog/actions/workflows/tests.yml) · [Reliability and tests](docs/quality.md) |
+| **User&nbsp;experience** | A scroll story you can play: guess which service broke, then watch the agent investigate, check and roll back; break a real system and watch its charts move live, or duel Moriarty. Built to WCAG 2.2 AA, with 0 axe-core violations on the story page, the console and the status page, in both themes, at desktop and phone sizes; full keyboard use, screen-reader announcements and pausable motion.<br>**Check it:** [Story page](https://sherlog-jade.vercel.app) · [Console](https://sherlog-jade.vercel.app/console) · [Accessibility](docs/quality.md#accessibility) |
 
 ## Real outages: a public benchmark
 
@@ -80,14 +82,48 @@ AC@k: the root-cause service is among the method's first k suspects. Avg@5: the 
 
 The protocol (blind cases, the frozen split, the deviations from the benchmark's own) and every table, by system and by fault: [docs/real-benchmark.md](docs/real-benchmark.md). `python scripts/benchmark/report.py` recomputes every number in [`runs/real-benchmark/results.json`](runs/real-benchmark/results.json) from the committed run records, with no key.
 
-### On a real running system, with real rollbacks
+## Real companies' production data
 
-Sherlog also ran on a real system of 8 services, each its own OS process calling the others over HTTP under steady load, with real faults injected: slow requests, exceptions, busy CPUs and a memory leak, and in hard mode a harmless decoy at the same time. The agent investigated through the same path as `POST /api/investigate`, then its answer was **rolled back for real** while the system kept running. Details: [docs/real-system.md](docs/real-system.md).
+Data: DejaVu, Li et al., ESEC/FSE 2022, <https://zenodo.org/records/6955909>, CC BY 4.0
+
+The public benchmark comes from demo systems run in a lab. The DejaVu dataset is the production telemetry of **an ISP** (78 faults) and **a bank** (158 faults), with faults their engineers injected and labelled. Sherlog ran once on every fault, tuned on none of them.
+
+| The true cause ranked first (AC@1) | ISP · 78 faults | Bank · 158 faults |
+|---|---:|---:|
+| **Sherlog, auto route** | **70.5%** | **79.1%** |
+| Sherlog's call-graph rule, no AI, the same documents | 57.7% | 65.8% |
+| DejaVu, as its paper reports (trained on labelled past faults) | 77%¹ | 66% |
+| Random forest, as the DejaVu paper reports (trained on labelled past faults) | 73%¹ | **84%** |
+
+¹ The paper's system A is A1 and A2 together, so not directly comparable with A1 alone.
+
+- **Ahead of the no-AI rule, case by case:** 12 faults to 2 on the ISP (p = 0.013), 27 to 6 on the bank (p = 0.00032).
+- **A method trained on the company's own labelled faults can do better:** 84% on the bank. Sherlog needs no labelled history; it reads one window of telemetry and the call graph.
+- **It hands over often here:** it answered 32 of the ISP's 78 faults on its own (29 right) and 91 of the bank's 158 (83 right), and handed the rest to a person, mostly for being under 80% sure. $6.37 and $10.54 for all of them.
+
+Method, metric choice and limits: [docs/real-company-data.md](docs/real-company-data.md). The per-fault records are in [`runs/dejavu/`](runs/dejavu).
+
+## A real running system, with real rollbacks
+
+Sherlog ran on a real system of 8 services, each its own OS process calling the others over HTTP under steady load, with real faults injected: slow requests, exceptions, busy CPUs and a memory leak, and in hard mode a harmless decoy at the same time. The agent investigated through the same path as `POST /api/investigate`, then its answer was **rolled back for real** while the system kept running. Details: [docs/real-system.md](docs/real-system.md).
 
 - **The real rollback caught every wrong answer it tested.** Rolling back a service that was not the cause never stopped the alarm (0 of 10), and rolling back the true cause stopped it in 27 of 29.
 - **Sherlog on Opus never answered wrong:** 26 answers on 30 real outages, all right; the hardest it handed to a person. The no-AI call-graph rule ranked the cause first in 29 of 30, one more than the agent's 28, and the auto route answered 2 hard outages wrong; the real rollback caught both.
 - **Plugs into standard metrics.** One outage came the way a team running Prometheus would send it: the services' `/metrics` were scraped every 5 s and converted by [`scripts/prom_to_sherlog.py`](scripts/prom_to_sherlog.py), and Sherlog named the cause from that document alone (no Prometheus server ran; the query answers were computed from the scraped samples).
 - **$1.69 for all of it.**
+
+**Break it yourself.** The console's chaos lab starts the same eight services in a fresh Vercel Sandbox, breaks the one you pick, lets the agent investigate the recorded window and rolls its answer back on the running system, about two minutes end to end. **Summon Moriarty** instead and a villain agent (Claude Haiku) picks the service, the fault and a harmless decoy to throw Sherlog off, learning from the last duels. Plain code checks the plan is fair (the decoy can be neither the broken service nor anything that calls it), and the plan stays hidden until the end. A duel counts only a committed answer the real rollback proves: in the first duels, Moriarty's decoys pushed Sherlog under 80% and it handed over, even though its first suspect was right and rolling it back stopped the outage.
+
+## Run it on your own stack
+
+Point Sherlog at a real system with environment variables, no code changes:
+
+1. **Your metrics.** A Prometheus-compatible store (Prometheus, Mimir, Thanos, VictoriaMetrics, Grafana Cloud) and one PromQL query for each of the four metrics, plus your call graph.
+2. **Your alerts.** An Alertmanager webhook to `/api/hooks/alertmanager` with a shared secret. Each alert group is investigated once in 30 minutes, under a daily cap, on the 10 minutes before it.
+3. **Your Slack.** The verdict, how sure it is, its blast radius, why not the others, and drafts of the ticket note and the customer update; or a clear hand-over.
+4. **Your Postgres.** Every verdict is kept, and its Slack message links to a page where the team says **Right** or **Wrong**, so Sherlog's accuracy on your own outages can be read over time.
+
+Setup, the variables and an example config: [docs/production.md](docs/production.md). The lab → investigation → real rollback → Slack → Postgres loop has run end to end on the live site; the Alertmanager and Prometheus path has run only against fakes in the tests so far.
 
 ## Evaluate it in 5 minutes
 
@@ -98,7 +134,7 @@ Sherlog also ran on a real system of 8 services, each its own OS process calling
 | 3:10–3:25 | [`/console#replay/177`](https://sherlog-jade.vercel.app/console#replay/177) (C1 in the Replay tab) | A confident wrong answer the rollback stopped. In hard mode the Haiku agent names `cart`, the decoy, 85% sure, with its citations verified, so it goes out; rolling `cart` back leaves `frontend` abnormal and the alarm on, so the rollback does not prove it. |
 | 3:25–3:40 | [Your data](https://sherlog-jade.vercel.app/console#data) → **Use** the shop sample → **Triage (no AI)**, then **Use** a custom-graph sample → **Triage** | No key needed. The alarm, the z-score ranking (`cart` first), the robust z-score (`cache` first) and the blast-radius check, which says `cache` would explain more of the outage than `cart`. The custom-graph sample brings its own call graph of six services, which replace the shop on the charts and the map. |
 | 3:40–4:00 | [`docs/real-benchmark.md`](docs/real-benchmark.md), then in a clone `python scripts/benchmark/report.py` | The real outages: the protocol and every table. The script recomputes every number in [`runs/real-benchmark/results.json`](runs/real-benchmark/results.json) from the committed run records, with no key, in about 1 s, and stops if one differs from the benchmark's own evaluator. |
-| 4:00–5:00 | A clone of this repository, no key | `pytest -q`: 1,829 passed and 1 skipped (the browser checks, which need a running server), in under a minute. `python bench.py --report`: every controlled-benchmark table and a fresh [`runs/evidence.json`](runs/evidence.json) from the recorded runs, with no API calls, in about 14 s. |
+| 4:00–5:00 | A clone of this repository, no key | `pytest -q`: 1,888 passed and 1 skipped (the browser checks, which need a running server), in under a minute. `python bench.py --report`: every controlled-benchmark table and a fresh [`runs/evidence.json`](runs/evidence.json) from the recorded runs, with no API calls, in about 14 s. |
 
 ```bash
 uv run --with-requirements requirements.txt --with pytest --with httpx pytest -q
@@ -156,7 +192,8 @@ uv run --with-requirements requirements.txt python scripts/benchmark/report.py
 
 1. **Guess.** On the [story page](https://sherlog-jade.vercel.app), scroll to the wall of red and pick the service you think broke. It shows the cause and which ones were only victims.
 2. **Break a service.** In the [console](https://sherlog-jade.vercel.app/console), pick a service, a fault and who investigates, press **Break it live**, then lock in your guess on the map while Claude works. Or replay [outage #41](https://sherlog-jade.vercel.app/console#replay/41) for free: the z-score ranking blames `cart`, the agent names `cache`, and rolling `cache` back clears all four broken services.
-3. **Bring your own outage.** In the console's **Your data** tab, press **Use** the shop sample, then **Triage (no AI)**. The alarm, the z-score and robust z-score rankings and the blast-radius check run on it, with no API key. **Investigate with Claude** runs the agent on it. Your own system does not have to look like the shop: an upload can bring its own call graph, as the custom-graph sample does.
+3. **Break a real system.** In the console's **Live** tab, scroll to **Or break a real system**: pick a service, or press **Summon Moriarty** and let a villain AI choose. Eight real services start in a cloud sandbox, Claude investigates, and its answer is rolled back for real. About two minutes.
+4. **Bring your own outage.** In the console's **Your data** tab, press **Use** the shop sample, then **Triage (no AI)**. The alarm, the z-score and robust z-score rankings and the blast-radius check run on it, with no API key. **Investigate with Claude** runs the agent on it. Your own system does not have to look like the shop: an upload can bring its own call graph, as the custom-graph sample does.
 
 <table>
   <tr>
@@ -197,11 +234,9 @@ flowchart LR
 
 ---
 
-## The controlled benchmark (decoy mode, rollback replay)
+## The controlled benchmark
 
-A simulated shop where every outage replays from its seed, which gives two things real data cannot: a decoy mode, and the rollback replay. **132 normal outages**, three for every service and fault type (seeds 1000–1131), and **44 hard-mode outages** with a decoy (seeds 2000–2043). None were looked at while the prompt and tools were built. "Cause first" means the true cause was ranked first *and* its citations were verified. Every figure in the tables is in [`runs/evidence.json`](runs/evidence.json), computed from the recorded runs in [`runs/`](runs).
-
-<p align="center"><img src="media/results.svg" alt="Named the true cause first. Normal, 132 outages: no-AI z-score ranking 83%, robust z-score 78%, no-AI call-graph rule 99%, Opus with one prompt 100%, Haiku agent 100%, Sonnet agent 100%, Opus agent 100%, auto 100%. Hard mode with a decoy, 44 outages: z-score 66%, robust z-score 57%, call-graph rule 91%, Opus one prompt 80%, Haiku agent 86%, Sonnet agent 86%, Opus agent 98%, auto 91%." width="900"></p>
+A simulated shop where every outage replays from its seed, which gives two things real data cannot: a decoy mode, and the rollback replay. **132 normal outages** and **44 hard-mode outages** with a decoy; none were looked at while the prompt and tools were built. "Cause first" means the true cause was ranked first *and* its citations were verified; every figure is in [`runs/evidence.json`](runs/evidence.json).
 
 | Method | Cause first, normal · hard | Answered alone, normal · hard | Wrong answers, hard | Median cost |
 |---|---:|---:|---:|---:|
@@ -214,162 +249,11 @@ A simulated shop where every outage replays from its seed, which gives two thing
 | **Sherlog agent on Claude Opus 5.5** | **100% · 98%** | **132 · 29** | **0** | $0.047 |
 | **Sherlog auto** (Haiku first, then Opus) | 100% · 91% | 132 · 34 | 4 | **$0.0015** |
 
-No Claude method answered a normal outage wrong. The no-AI methods always name a service, so every miss is a wrong answer: on normal outages, 23 for the z-score ranking, 29 for the robust z-score and 1 for the call-graph rule. Median cost is per normal outage. Auto was not run on its own: its rows apply the live route's handoff rule to the recorded Haiku and Opus runs on the same outages, paying for both when Haiku hands over.
+- **Opus never answered wrong:** it named the cause first in 43 of 44 hard outages, answered 29 on its own, all right, and handed the other 15 to a human.
+- **The rollback replay caught every wrong answer:** over the recorded runs, all 7 wrong hard-mode answers (5 from Haiku, 2 from Sonnet), rejecting none of the 83 right ones. They replay for free as C1–C7 in the console.
+- **The gate also works for open-weights models:** GLM-5.3 gave 0 wrong answers in 176 outages; gpt-oss-120b named the decoy 6 times, confidently, and the rollback caught all 6.
 
-- **The agent beats the z-score ranking.** The Opus agent was right where the z-score ranking was wrong in 23 normal and 14 hard outages, never the reverse (exact McNemar test, p = 2.4e-7 and p = 0.0001).
-- **The no-AI call-graph rule.** Among the services that stayed abnormal, it names the one that explains the most of the others through the call graph (each must be it or one of its callers), ties broken by z-score: the blast-radius check's reasoning, with no logs and no AI. It names the cause first in 131 of 132 normal and 40 of 44 hard outages. The Opus agent was right where the rule was wrong in 1 normal and 3 hard outages, and never the reverse.
-- **What the AI adds over the rule.** The rule always answers, so in hard mode it was wrong in 4 of 44, each time naming the decoy. The Opus agent answered 29 on its own, all right, and handed the other 15 to a human, each with a ticket note. Every answer also comes with reasoning a person can read, citations code can check, and a customer update. The rollback replay is not AI and checks the rule's answers too: see the gate what-if below.
-- **Investigation turns a guess into an answer.** One prompt with no tools was as accurate on normal outages, but sure enough to answer only 107 of 132, and 4 of 44 hard ones.
-- **The blast-radius check catches the z-score ranking's mistake.** On normal outages it flags all 23 of the z-score ranking's wrong answers and only 1 of the Opus agent's 132 right ones. In hard mode it flags all 29 of the Opus agent's answers, because the decoy is never explained.
-
-### The rollback replay, over the recorded answers
-
-The rollback test was applied offline to every recorded answer: each outage was re-simulated from its seed with the answer rolled back. No API calls; `python bench.py --report` recomputes it. The numbers below show how the gate behaves in the simulator.
-
-| Method | Normal: answers · proven | Hard: answers · proven | Hard: wrong answers · caught | Right answers rejected |
-|---|---:|---:|---:|---:|
-| Claude Opus 5.5, one prompt | 107 · 107 | 4 · 4 | 0 · 0 | 0 |
-| Agent on Haiku 5.5 | 129 · 129 | 33 · 28 | 5 · 5 | 0 |
-| Agent on Sonnet 5.5 | 130 · 130 | 24 · 22 | 2 · 2 | 0 |
-| Agent on Opus 5.5 | 132 · 132 | 29 · 29 | 0 · 0 | 0 |
-| Auto | 132 · 132 | 34 · 30 | 4 · 4 | 0 |
-
-The 7 wrong answers it caught, 5 from Haiku and 2 from Sonnet, replay for free as C1–C7 in the console's Replay tab, listed by [`GET /api/replays`](https://sherlog-jade.vercel.app/api/replays) as `caught` (numbers 177 to 183). Each went out with its citations verified and 80% to 88% confidence, each named the decoy, and in each the rollback leaves the alarm on.
-
-### What if the rollback were the answer gate? (offline what-if)
-
-Today Sherlog answers when its top suspect's citations are verified and it is at least 80% confident. This **what-if over the recorded verdicts** asks what would happen if it answered whenever the rollback proves the top suspect, its citations verified, whatever its confidence. Hard mode, 44 outages, answered · right:
-
-| Method | Today: 80% confidence gate | Rollback gate | Either gate |
-|---|---:|---:|---:|
-| Claude Opus 5.5, one prompt | 4 · 4 | 34 · 34 | 34 · 34 |
-| Agent on Haiku 5.5 | 33 · 28 | 37 · 37 | 42 · 37 |
-| Agent on Sonnet 5.5 | 24 · 22 | 37 · 37 | 39 · 37 |
-| Agent on Opus 5.5 | 29 · 29 | 42 · 42 | 42 · 42 |
-
-With the rollback as the gate, no method answers wrong in the simulator, and Opus answers 42 hard outages instead of 29. Adding it to today's gate does not remove a wrong answer, because those answers were confident. On normal outages the rollback gate answers all 132, all right, for every method here. Auto is left out: its handoff to Opus itself depends on the confidence gate. The rollback gate does not need the AI: applied to the no-AI call-graph rule's first pick on the same seeds, it would answer 131 of 132 normal and 39 of 44 hard outages, all right, against the Opus agent's 132 and 42 (computed with `investigate.graph_ranking` and `investigate.rollback_check`; not part of `bench.py --report`). **The live product still uses the confidence gate** and shows the rollback result as extra evidence.
-
-<details>
-<summary><b>Normal benchmark, every method, with intervals · 132 outages</b></summary>
-
-| Method | Cause first | In top 3 | Answered alone | Right when it answered | Median cost |
-|---|---:|---:|---:|---:|---:|
-| No AI: z-score ranking | 83% [75–88] | 100% | always | 83% | – |
-| No AI: robust z-score (median and MAD) | 78% [70–84] | 100% | always | 78% | – |
-| No AI: call-graph rule | 99% [96–100] | 100% | always | 99% | – |
-| Claude Opus 5.5, one prompt, no tools | 100% [97–100] | 100% | 107 of 132 | 100% | $0.020 |
-| Sherlog agent on Claude Haiku 5.5 | 100% [97–100] | 100% | 129 of 132 | 100% | $0.0015 |
-| Sherlog agent on Claude Sonnet 5.5 | 100% [97–100] | 100% | 130 of 132 | 100% | $0.014 |
-| Sherlog agent on Claude Opus 5.5 | 100% [97–100] | 100% | 132 of 132 | 100% | $0.047 |
-| Sherlog auto (Opus needed in 4) | 100% [97–100] | 100% | 132 of 132 | 100% | $0.0015 |
-
-Brackets are 95% Wilson intervals. By fault type, the z-score ranking names the cause first in 76% of latency faults, 76% of error faults, 79% of CPU faults and 100% of memory leaks; the Opus agent in 100% of each. An agent without `get_logs` scored 100% [92–100] on 44 normal outages, where the call-graph rule scored 98%. Every Claude method was right in the call-graph rule's one normal miss and never the reverse (exact McNemar p = 1.0).
-
-</details>
-
-<details>
-<summary><b>Hard mode, every method, with intervals · 44 outages with a decoy</b></summary>
-
-| Method | Cause first | Answered alone | Right when it answered | Median cost |
-|---|---:|---:|---:|---:|
-| No AI: z-score ranking | 66% [51–78] | always | 66% | – |
-| No AI: robust z-score (median and MAD) | 57% [42–70] | always | 57% | – |
-| No AI: call-graph rule | 91% [79–96] | always | 91% | – |
-| Claude Opus 5.5, one prompt, no tools | 80% [66–89] | 4 of 44 | 100% | $0.023 |
-| Sherlog agent on Claude Haiku 5.5 | 86% [73–94] | 33 of 44 | 85% | $0.0023 |
-| Sherlog agent on Claude Sonnet 5.5 | 86% [73–94] | 24 of 44 | 92% | $0.016 |
-| Sherlog agent on Claude Opus 5.5 | 98% [88–100] | 29 of 44 | 100% | $0.056 |
-| Sherlog auto (Opus needed in 12) | 91% [79–96] | 34 of 44 | 88% | $0.0024 |
-
-The z-score ranking's 15 misses name the decoy 7 times; the call-graph rule's 4 misses all name it. Against the call-graph rule, paired outage by outage (only the method right · only the rule right, exact McNemar p): one-prompt Opus 0 · 5, p = 0.06; Haiku agent 2 · 4, p = 0.69; Sonnet agent 0 · 2, p = 0.5; Opus agent 3 · 0, p = 0.25; auto 2 · 2, p = 1.0. Opus was right where Haiku or Sonnet was not in 5 outages each, and never the reverse: suggestive, but p = 0.06 on 44 outages.
-
-<p align="center"><img src="media/hard.jpg" alt="Hard mode on the story page: bars for every method on 44 outages with a decoy. No AI: z-score ranking 66%, robust z-score 57%, call-graph rule 91% with 4 wrong. Opus with one prompt 80% and never wrong; Haiku agent 86% with 5 wrong answers; Sonnet agent 86% with 2 wrong; Opus agent 98% and never wrong; auto 91% with 4 wrong." width="900"></p>
-
-</details>
-
-<details>
-<summary><b>How the benchmark works</b></summary>
-
-**The shop.** [`sim.py`](sim.py) is a seeded model of an online shop: frontend, catalog, cart, checkout, payment and six more, wired by a call graph. Four faults: +400 ms of network latency, a bad deploy that fails 30% of requests, CPU starved at 97%, and a memory leak. Latency and errors flow up to callers; callers log `rpc payment.Charge failed`, naming the *callee*; a network delay leaves no trace in the broken service's own logs. Each service gets its own kind and amount of noise (dense jitter, flat lines with tall spikes, slow drift, sparse samples, garbage-collection sawtooths), and it changes from outage to outage. In 1,500 simulated healthy shops, 6 raised a false alarm (0.4%).
-
-**Hard mode** adds the decoy (never the culprit or one of its callers; a batch job pinning a CPU, or a cache warm-up filling a heap) and callers log 60% fewer complaints.
-
-**Why the z-score ranking fails.** Ranking services by how far their metrics moved (z-score) is the standard baseline. It breaks when a victim is *quieter* than the cause: if `cart` normally has very steady latency and `cache` is noisy, a slowdown in `cache` makes `cart` look more abnormal than `cache` itself. It also cannot tell a decoy from a cause. The agent follows the call graph and the callers' logs instead.
-
-**Where the call-graph rule fails.** The rule ([`investigate.graph_ranking`](investigate.py)) fixes the quiet victim, because a victim explains fewer of the broken services than its cause. It fails when no caller of the cause stays abnormal: then the cause explains only itself, as the decoy does, and the decoy wins the tie when its z-score is higher. All 4 of its hard-mode misses are this case.
-
-**Scoring.** A wrong or rejected top suspect, no submission or a failed run is a miss. "Answered alone" and "right when it answered" report the answer-or-escalate decision separately. Each method is compared with the z-score ranking and with the call-graph rule on the same outages by an exact McNemar test; Claude variants are compared with each other only once, Opus against Haiku and Sonnet in hard mode, by the same test. Every outage is reproducible from its seed.
-
-</details>
-
----
-
-### Open-weights models behind the same gate
-
-Would a cheaper or open model do? Two open-weights models ran the same 176 outages behind exactly the same prompt, tools, citation check, 80% rule, blast-radius check and rollback replay, through a small adapter ([`openmodel.py`](openmodel.py)). Write-up: [docs/open-model.md](docs/open-model.md).
-
-| Hard mode, 44 outages with a decoy | Cause first | Wrong answers that passed the gate | Caught by the rollback replay | Median cost |
-|---|---:|---:|---:|---:|
-| Sherlog on Claude Opus 5.5 | 98% | 0 | – | $0.056 |
-| Sherlog on GLM-5.3 (open weights) | 91% | **0** | – | $0.071 |
-| Sherlog on gpt-oss-120b (open weights) | 80% | 6 | **all 6** | $0.0027 |
-
-- **The gate makes a strong open model safe:** GLM-5.3 gave 0 wrong answers in all 176 outages; without the gate it would have shipped 3, each held back by the 80% rule.
-- **The rollback catches an overconfident one:** gpt-oss-120b named the decoy at 90–97% confidence with citations that check out, and the rollback replay caught every one of those answers.
-
-## Accessibility
-
-The story page, the console and the status page were built to WCAG 2.2 AA.
-
-**What was done**
-
-- **Keyboard.** Every control works from the keyboard. Every page has a skip link. During a replay, **Skip to verdict** plays the rest of the recording without its pauses and moves focus to the verdict. The service, fault, model and difficulty pickers are radio groups, and the console's views are tabs, both moved with the arrow keys. Guessing works from the keyboard on the story page's cards and the console's map and telemetry rows.
-- **Screen readers.** Each tool call, the verdict, the rollback result, the auto handoff, the scoreboard and the triage result are announced through a polite live region. The alarm chart, the confidence bars and the 3D shop have text alternatives, and each telemetry row reads out its metric, value and health.
-- **Seeing.** Text contrast meets AA in both the light and the dark theme. The theme button says which theme it switches to. Pointer targets meet the WCAG 2.2 minimum target size.
-- **Motion.** The pages follow the reduced-motion setting: a fresh verdict is brought into view without a scroll animation, and its ring appears and goes without a fade. The story page has a **Pause motion** button for the 3D shop, its captions, the marquee and the looping hints, and the console's telemetry has a **Pause** button.
-
-**How it was measured**
-
-- **axe-core 4.10.2**, with the WCAG 2.0, 2.1 and 2.2 A and AA rules plus best practices: **0 violations** on `/`, `/console` and `/status`, on `/guide`, `/guide/mcp` and `/guide/real-benchmark`, on `/reference` and the 404 page, and on `/docs` (Swagger UI in our own page, also after Try it out), in light and dark, at 1440×900 and 390×844. The story page was also checked scrolled through, at the bottom and after a guess. The console was checked idle, on the replay list, while a replay plays, after a replay's verdict, on the Evidence view, and after triaging the shop sample and the custom-graph sample in Your data.
-- **Lighthouse accessibility: 100** on the story page, the console and the status page, with its mobile and desktop settings.
-
-**Not covered:** forced-colors (high contrast) mode was not tested, and no one who relies on a screen reader or other assistive technology has tested the pages. Automated checks find only some kinds of barrier.
-
----
-
-## Reliability
-
-- **Status.** [`/status`](https://sherlog-jade.vercel.app/status) shows whether live investigations are on, how many recorded outages can be replayed, today's live runs against the daily limit, and the deployed version. [`GET /api/health`](https://sherlog-jade.vercel.app/api/health) returns the same as JSON. It makes no API calls and shows no secrets.
-- **Recorded outages always work.** All 183 recorded investigations replay with no API key, so the demo still works when live mode is off or the day's live runs are used up: the Opus agent's 176 (132 normal, 44 hard) and the 7 wrong hard-mode answers the rollback caught.
-- **Uptime.** Every page but `/docs`, and `/api/health`, answer `HEAD` as well as `GET`, because uptime monitors send `HEAD`. A workflow, [`uptime.yml`](.github/workflows/uptime.yml), checks the live pages, the health endpoint both ways, MCP and the security headers on a schedule, and [`/status`](https://sherlog-jade.vercel.app/status) shows the live state at any time.
-- **API reference.** [`/reference`](https://sherlog-jade.vercel.app/reference) lists every route with its parameters and request body, built from the server's OpenAPI schema in the site's own accessible style; [`/openapi.json`](https://sherlog-jade.vercel.app/openapi.json) is the schema, and Swagger UI at [`/docs`](https://sherlog-jade.vercel.app/docs) lets developers try each route.
-- **Security headers.** Every response carries a content security policy with no `'unsafe-inline'` and no `'unsafe-eval'` (each page's own inline code is allowed by its SHA-256 hash), `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `X-Frame-Options: DENY`, a `Permissions-Policy` and `Cross-Origin-Opener-Policy`. A browser check loads eight pages, from the story page to the docs, with the policy enforced and expects no violation.
-- **Pinned CDN files.** Every CDN file is pinned to an exact version with Subresource Integrity, and the content security policy allows only those two package folders on the CDN.
-- **For crawlers and security researchers.** [`/robots.txt`](https://sherlog-jade.vercel.app/robots.txt), [`/sitemap.xml`](https://sherlog-jade.vercel.app/sitemap.xml) and [`/.well-known/security.txt`](https://sherlog-jade.vercel.app/.well-known/security.txt).
-- **Dead links.** An unknown address shows a 404 page in the site's style, in both themes; API clients still get JSON.
-- **No layout shift.** The console keeps every box in place while its data loads; a browser check measures under 0.1 on `/`, `/console` and `/status`, on a phone and a laptop.
-- **Pinned dependencies.** [`requirements.txt`](requirements.txt) pins the exact versions the tests pass with.
-- **Link previews.** All three pages carry a share preview image, [`static/og.jpg`](static/og.jpg).
-- **Clear errors, never a hang.** Every live failure ends the stream with a reason the console shows: a missing or invalid key, a model the key cannot use, the API's rate limit, a timeout, no connection, an API error. The verdict then goes to a human. Each model call gives up after 120 s, with 1 retry.
-- **Limits.** Live runs are limited to 6 an hour per visitor and 200 a day. Over the limit you get a 429, and with live mode off a 503, each saying what to try instead. A bad upload gets a 422 that names the field; a body over 2 MB gets a 413.
-- **Tests.** 1,829 pytest tests run in CI on every push and pull request:
-  - 117 in [`test_core.py`](test_core.py): the simulator, the agent loop against a scripted fake model, the verifier, the blast radius, the rollback, the auto route and the call-graph rule
-  - 37 in [`tests/test_api.py`](tests/test_api.py): every route and every failure path of a live run, `HEAD` answers, the API reference, the preview image and tags, replay numbering, the caught replays and the story page's real-outage line
-  - 26 in [`tests/test_byo.py`](tests/test_byo.py): the upload format, triage and the converter
-  - 66 in [`tests/test_mcp_investigate.py`](tests/test_mcp_investigate.py): the MCP investigation: every look-up tool word for word what Sherlog's own agent sees, deterministic call ids, `check_answer`'s verifier, gate, blast radius and rollback, the `investigate_outage` prompt, and that no tool but the reveals leaks the culprit
-  - 66 in [`tests/test_mcp.py`](tests/test_mcp.py): the MCP connector's lifecycle, its tools and their errors, `llms.txt`, and that the README, the submission and `llms.txt` quote the real outages as `results.json` has them
-  - 1,285 in [`tests/test_reproducibility.py`](tests/test_reproducibility.py): every recorded run re-simulated from its seed, its tool results compared exactly, its verdict re-checked by today's verifier, and every replay's checks pinned ([how](docs/reproducibility.md))
-  - 30 in [`tests/test_topology.py`](tests/test_topology.py): uploads with their own call graph, from the checks on `calls` through triage, the tools, the agent and the routes to the converter, and a guard that the shop's prompt and tool schemas are byte for byte the ones the recorded runs used
-  - 20 in [`tests/test_metrics.py`](tests/test_metrics.py): uploads that bring their own metric names, a service reporting only some of them
-  - 9 in [`tests/test_benchmark_adapter.py`](tests/test_benchmark_adapter.py): the converter of the public benchmark's cases, on synthetic rows
-  - 48 in [`tests/test_guide.py`](tests/test_guide.py): the docs pages' renderer (escaping, links, tables, code, heading ids), their routes, and that every internal link and anchor resolves
-  - 87 in [`tests/test_site.py`](tests/test_site.py): the security headers and the policy's hashes, robots.txt, the sitemap, security.txt, the 404 page, the API reference, and the console's first paint matching what it shows once loaded
-  - 22 in [`tests/test_testbed.py`](tests/test_testbed.py): the real multi-process testbed's fault schedule, telemetry conversion, rollback decision, teardown and Prometheus path
-  - 16 in [`tests/test_openmodel.py`](tests/test_openmodel.py): the adapter that runs the same agent loop on open-weights models, against a fake HTTP transport
-
-  73 browser end-to-end checks in [`tests/test_e2e.py`](tests/test_e2e.py) run in CI against the app started on the runner with no API key, among them: the content security policy on eight pages with no violation, an injected inline script blocked, the 404 page, layout shift under 0.1 on three pages at phone and laptop size, axe-core on nine pages in light and dark at 1440 and 390 wide, and on Swagger UI after Try it out, and these: the story page loads with no console errors, its one `h1` is its visible headline and its results lead with the real outages, a guess reveals the cause, its sections wait for a person to scroll to them but not for an automated screenshot (two checks), the console plays a recorded outage to its verdict, the first screen's button replays outage #41 with precise check labels and hands keyboard focus to the flight log, the phone's jump link lands focus on the verdict, a caught replay shows the rollback disproving its answer, triaging the sample afterwards replaces that outage on screen, even while paused, triaging the custom-graph sample draws its six services until a replay brings the shop back, a triage started from the keyboard keeps focus on its button, the header's link opens the real outages in Evidence, **Skip to verdict** plays the rest of a recording to the same verdict, and a verdict is brought into view and ringed when it lands.
-
----
+Every table, the intervals, the rollback-as-gate what-if and the open-weights comparison: [docs/controlled-benchmark.md](docs/controlled-benchmark.md).
 
 ## Bring your own outage
 
@@ -381,8 +265,6 @@ Real telemetry from your own system: 10 minutes of the 4 metrics for each servic
 ```
 
 The alarm, both rankings, the call-graph rule, the blast-radius check and the agent's tools and prompt then work on your services, not the shop's. Leave `calls` out and the services are the shop's 11, each of yours mapped onto one by the job it does. `POST /api/triage` runs the alarm, the z-score and robust z-score rankings and the blast-radius check, with no AI and no key. `POST /api/investigate` runs the agent and streams the same events as a live break, without the truth reveal, since nobody knows the culprit. `GET /api/sample-incident` gives a sample to start from, `?graph=custom` one with its own call graph, and [`scripts/prom_to_sherlog.py`](scripts/prom_to_sherlog.py) converts Prometheus range queries, with `--calls calls.json` for your graph. In one live check of the custom-graph sample, the Haiku agent named its true cause, `postgres`, 85% sure, with its citations verified, for about $0.002: one run, not a benchmark. Uploads get no rollback test. Format, checks and limits: [docs/bring-your-own.md](docs/bring-your-own.md).
-
----
 
 ## Use it from Claude (MCP)
 
@@ -402,11 +284,16 @@ The docs are on the site, rendered by the server from this repository's markdown
 |---|---|
 | [How it works](https://sherlog-jade.vercel.app/guide/how-it-works) | The alarm, the agent and its read-only tools, the citation verifier, the 80% rule, the blast radius and the rollback replay |
 | [Real outages](https://sherlog-jade.vercel.app/guide/real-benchmark) | 252 held-out real outages of a public benchmark: the protocol and every table |
+| [Real companies' data](https://sherlog-jade.vercel.app/guide/real-company-data) | An ISP's and a bank's production telemetry: results, the paper's trained methods, and how the documents were made |
 | [A real running system](https://sherlog-jade.vercel.app/guide/real-system) | 30 outages on eight real services, with real faults and real rollbacks |
+| [Run it on your stack](https://sherlog-jade.vercel.app/guide/production) | Prometheus, Alertmanager, Slack and Postgres: the variables, an example config, and what has been tested |
+| [Controlled benchmark](https://sherlog-jade.vercel.app/guide/controlled-benchmark) | Decoy mode, the rollback replay, every table with intervals, and open-weights models behind the same gate |
 | [MCP connector](https://sherlog-jade.vercel.app/guide/mcp) | Connect, investigate an outage with your own Claude, every tool with an example |
 | [Bring your own outage](https://sherlog-jade.vercel.app/guide/bring-your-own) | The upload format, what is checked, a converter for metric range-query exports |
 | [Open-weights models](https://sherlog-jade.vercel.app/guide/open-model) | Two open-weights models behind the same gate |
 | [Reproducibility](https://sherlog-jade.vercel.app/guide/reproducibility) | Every recorded run re-run from its seed, and a mutation check |
+| [Accessibility, reliability and tests](https://sherlog-jade.vercel.app/guide/quality) | WCAG 2.2 AA and how it was measured, the reliability measures, and every test file |
+| [How it was built](https://sherlog-jade.vercel.app/guide/how-it-was-built) | A dated log of the first two days |
 
 Also: the [API reference](https://sherlog-jade.vercel.app/reference), built from the server's own schema; [Swagger UI](https://sherlog-jade.vercel.app/docs) to try each route; and [llms.txt](https://sherlog-jade.vercel.app/llms.txt).
 
@@ -418,93 +305,59 @@ Requires Python 3.12 or newer (CI runs 3.12) and uv.
 uv venv --python 3.13 && uv pip install -r requirements.txt
 cp .env.example .env                                  # then put your Anthropic API key in .env
 uv run --env-file .env uvicorn app:app --reload       # http://localhost:8000 (story), /console, /status
-uv run --with-requirements requirements.txt --with pytest --with httpx pytest -q   # 1,829 tests
+uv run --with-requirements requirements.txt --with pytest --with httpx pytest -q   # 1,888 tests
 ```
 
-Without an API key everything except live runs works: replays, the Evidence view, triage.
-
-**Browser checks** (needs Chrome): start the server, then `SHERLOG_E2E_URL=http://127.0.0.1:8000 uv run --with-requirements requirements.txt --with pytest --with httpx --with playwright pytest -q tests/test_e2e.py`.
+Without an API key everything except live runs works: replays, the Evidence view, triage. `SHERLOG_CHAOS=on SHERLOG_CHAOS_LAB=local` runs the chaos lab on your own machine.
 
 **Every number.** Each run, with every tool call and the model's reasoning, is recorded in [`runs/`](runs).
 
 ```bash
-uv run --env-file .env python bench.py --n 132 --variant agent       # also: one-shot, haiku, sonnet (no-logs was run with --n 44)
-uv run --env-file .env python bench.py --n 44 --variant hard-agent   # also: hard-one-shot, hard-haiku, hard-sonnet
-uv run python bench.py --report      # the tables, the rollback what-ifs, and a fresh runs/evidence.json
-python scripts/make_figures.py       # media/results.svg, from runs/evidence.json
+uv run python bench.py --report      # the controlled benchmark's tables and a fresh runs/evidence.json
 uv run --with-requirements requirements.txt python scripts/benchmark/report.py   # runs/real-benchmark/results.json
+python -I scripts/dejavu/score.py summary runs/dejavu                             # runs/dejavu/results.json
 ```
 
-The real outages' live runs, data download and baseline runs are in [docs/real-benchmark.md](docs/real-benchmark.md#reproduce).
+Recording new runs, the data downloads and the baselines: [docs/real-benchmark.md](docs/real-benchmark.md#reproduce), [docs/real-company-data.md](docs/real-company-data.md) and [docs/controlled-benchmark.md](docs/controlled-benchmark.md).
 
-**Deploy.** `vercel env add ANTHROPIC_API_KEY production`, then `vercel --prod`; FastAPI in `app.py` is detected automatically. A recorded Claude run cost between $0.0009 and $0.12 (median $0.0015 on Haiku, $0.047 on Opus). The rate limit is per server instance, so also set a monthly spend limit on the key.
-
----
+**Deploy.** `vercel env add ANTHROPIC_API_KEY production`, then `vercel --prod`; FastAPI in `app.py` is detected automatically. With Upstash Redis (Vercel Marketplace) the live-run limits are shared by every instance; without it they are per instance. Either way, set a monthly spend limit on the key. The production variables are in [docs/production.md](docs/production.md).
 
 ## Repository layout
 
 | Path | What it holds |
 |---|---|
-| [`sim.py`](sim.py) | The seeded shop: call graph, faults, noise, the alarm, hard mode's decoy, and rollbacks |
 | [`investigate.py`](investigate.py) | The tools, the agent loop, the verifier, the blast-radius check, the call-graph rule, the rollback check and the auto route |
-| [`bench.py`](bench.py) | The benchmark: variants, no-AI baselines, Wilson intervals, McNemar tests, the rollback what-ifs, the evidence file |
-| [`byo.py`](byo.py) | Bring your own outage: the `sherlog-incident/1` format with an optional call graph, its checks, triage and the two samples |
-| [`app.py`](app.py) | FastAPI: the pages, live investigations as server-sent events, replays, uploads, health, rate limits |
-| [`static/landing.html`](static/landing.html), [`static/hero3d.js`](static/hero3d.js), [`static/ribbon.js`](static/ribbon.js) | The story page, its 3D call graph, and the scroll ribbon and liquid surface behind it |
-| [`static/index.html`](static/index.html) | The console |
-| [`static/status.html`](static/status.html) | The status page |
-| [`static/shared.css`](static/shared.css), [`static/shared.js`](static/shared.js) | Colours, type, motion, theme and accessibility helpers shared by the pages |
-| [`runs/`](runs) | Every recorded investigation, and `evidence.json`, the tables they add up to |
-| [`docs/real-benchmark.md`](docs/real-benchmark.md), [`scripts/benchmark/`](scripts/benchmark), [`runs/real-benchmark/`](runs/real-benchmark) | The public benchmark of real outages: the protocol, the converter, the runs, the published baselines' runs and `results.json` |
-| [`docs/bring-your-own.md`](docs/bring-your-own.md), [`scripts/prom_to_sherlog.py`](scripts/prom_to_sherlog.py) | The upload format and the Prometheus converter |
-| [`scripts/make_figures.py`](scripts/make_figures.py), [`media/`](media) | The results chart, drawn from the recorded runs, and the README's images |
+| [`app.py`](app.py) | FastAPI: the pages, live investigations, replays, uploads, the chaos lab and Moriarty, the alert hook, the incident pages, health and limits |
+| [`sim.py`](sim.py), [`bench.py`](bench.py) | The seeded shop and the controlled benchmark |
+| [`byo.py`](byo.py) | Bring your own outage: the `sherlog-incident/1` format, its checks, triage and the samples |
+| [`connect.py`](connect.py), [`promdoc.py`](promdoc.py), [`alerts.py`](alerts.py), [`notify.py`](notify.py), [`history.py`](history.py) | Your stack: the Prometheus connector, Alertmanager payloads and the Slack message, Slack and Redis, the incident history |
+| [`chaoslab.py`](chaoslab.py), [`moriarty.py`](moriarty.py), [`testbed/`](testbed) | The chaos lab on Vercel Sandbox, the villain agent, and the real eight-service system |
+| [`static/`](static) | The story page, the console, the status page and the docs pages' template |
+| [`runs/`](runs) | Every recorded investigation; `evidence.json`, the real benchmark's and the production data's results |
+| [`scripts/benchmark/`](scripts/benchmark), [`scripts/dejavu/`](scripts/dejavu) | Converters, runners and scorers for the public benchmark and the companies' data |
+| [`docs/`](docs) | The docs pages, also served at `/guide` |
 | [`test_core.py`](test_core.py), [`tests/`](tests), [`.github/workflows/`](.github/workflows) | The tests, the CI workflow and the uptime check |
-
----
 
 ## Limitations
 
 - **The controlled shop is ours.** We wrote the simulator, its faults and its logs, so it is easier than production: a no-AI call-graph rule ranks the cause first in 40 of 44 hard outages there.
-- **The rollback replay holds by construction in the simulator,** where rolling back the cause removes the fault. Uploads and the real benchmark get no rollback. Real rollbacks ran only on our 8-process test system: rolling back the true cause stopped the alarm in 27 of 29, any other service in 0 of 10.
+- **The rollback replay holds by construction in the simulator,** where rolling back the cause removes the fault. Uploads, alerts and both real datasets get no rollback. Real rollbacks run only on our 8-process test system and in the chaos lab: rolling back the true cause stopped the alarm in 27 of 29, any other service in 0 of 10.
 - **The citation check is weak on its own.** It confirms that a cited tool call showed the suspect abnormal, which victims and decoys pass too. It rejected 0 of 1,091 recorded top suspects in the simulator and 1 of 252 on real outages; 37 of the 38 real hand-overs came from the model's own confidence.
 - **The real-outage lead needs the call graph and the logs.** The published methods read neither; on what they read, Sherlog's own ranking scores 78% against n-sigma's 80%. System B's call graph was written by hand. Six published methods were re-run, not all of them.
 - **92% scores the ranking, hand-overs included.** Counting only the answers it gave, Sherlog was right in 208 of 252 (83%).
 - **Code-level faults: not ahead.** 79% overall, 41% on the 68-service system, where n-sigma gets 78%.
-- **One public suite, one run per case.** Opus alone ran on only 14 cases. The split was frozen in our own commits; there is no third-party timestamp. Public cases may be in a model's training data.
+- **One run per case.** Opus alone ran on only 14 cases of the public suite. Its split was frozen in commits of the original history, since squashed into one public commit, so the timing is self-attested. Public cases may be in a model's training data.
+- **On real companies' data, trained methods can do better.** A random forest trained on the bank's labelled faults ranks the cause first in 84%, Sherlog 79.1%; Sherlog also handed over often there (46 of 78 and 67 of 158).
 - **Uploaded log text reaches the model**, and two log lines naming a service count as evidence for it, so a crafted upload can steer its own verdict. The log text now reaches the agent fenced as data, with an instruction to ignore anything in it that says what to answer; a fence lowers that risk but does not remove it. The tools are read-only and the verdict goes only to the uploader.
 - **The ticket note and customer update are model-written drafts.** A person should read them before they are sent. Plain code flags a customer update that names a service as a system ("the cart service"), a link or an email address: 1 of the 183 recorded updates.
-- **"Handed to a human" is a label on the verdict.** Nothing pages anyone yet.
-
-## How it was built
-
-A dated log from what the repository shows: local file timestamps and `git log --reverse --format='%ad %s' --date=iso`, all in IST (UTC+5:30). The first public push came after the first working version, so the git history starts on Nov 14 with the app already working.
-
-| When (IST) | What it added |
-|---|---|
-| Nov 14, 04:21 | The project starts: `.env.example` and the Python environment are created, the first test run follows at 04:24 and the license at 04:35. |
-| Nov 14, 09:03–09:16 | The normal benchmark is recorded: the Opus agent, one-prompt Opus, the Haiku and Sonnet agents and the agent without logs (`runs/bench*.jsonl`). |
-| Nov 14, 09:21–09:24 | The hard-mode benchmark is recorded: the Opus, Haiku and Sonnet agents and one-prompt Opus (`runs/bench-hard-*.jsonl`). |
-| Nov 14, 17:42 | First commit, pushed within a minute: the simulator, the agent, the verifier, the benchmark with its nine recorded run files, the console, the story page and the core tests. The deploy was linked at 17:43, and the README's images are dated 17:53 to 18:02. |
-| Nov 14, 17:46–18:03 | The live demo links and a README rebuilt around the results. |
-| Nov 15, 00:43–00:54 | The story page's scroll ribbon. |
-| Nov 15, 01:41–02:04 | Bring your own outage and its converter; the status page, `/api/health` and explicit live-run failures; route and failure-path tests and CI; the rollback replay; WCAG 2.2 AA on the console and the story page. |
-| Nov 15, 02:21–02:45 | The rollback-as-gate what-if; the rollback shown on the story page and in the console; the Your data tab. |
-| Nov 15, 03:16–04:58 | The docs lead with what is new; fixes to triage, upload errors, keyboard focus and touch targets; corrected test counts and claims; CI actions upgraded. |
-| Nov 15, 05:54–06:19 | The no-AI call-graph rule; replays of the wrong answers the rollback caught; `HEAD` answers, the `/docs` reference, pinned dependencies, the link preview image and the uptime check; the console's first screen leads with replay #41 and hard mode, the story page's hero links to replay #41, and both label each check precisely. |
-| Nov 15, 07:10–08:46 | Review fixes: focus after the replay and jump buttons, precise check wording, the story page's headline set against the call-graph rule, the one outage where the rollback missed the true cause; the demo video's results now show both no-AI rules. |
-| Nov 15, 08:56–10:35 | Uploads with their own call graph; tests that re-run every recorded run from its seed; the README's banner, numbers and clips; the MCP connector and `llms.txt`. |
-| Nov 15, 10:47–12:31 | The public benchmark of real outages: the converter, the dev/test split frozen at 11:09 before any live call, the dev and test runs, the published baselines re-run with the benchmark's own runner, and the checks of n-sigma's window and of a learned prior. |
-| Nov 15, 13:01–13:42 | Two open-weights models behind the same gate; the real-outage result leads the README, the story page and the console's evidence; **Skip to verdict**, and a verdict that comes into view when it lands. |
-| Nov 15, 13:49–14:17 | Security headers and a content security policy, crawler files, a 404 page and the API reference; a console whose layout holds still while it loads; browser checks in CI (security policy, layout shift, axe-core); Sherlog on 30 real outages of a real multi-process system, with real rollbacks. |
-| Nov 15, 14:40–15:43 | The 2:48 demo video; Sherlog as an MCP investigator, where your own model investigates and Sherlog's code checks the answer, with a real model investigating outage 41 through the live server; the console's stats lead with the real outages; the uptime check covers the pages, MCP and the headers. |
-| Nov 15, 15:53–16:48 | The docs on the site at `/guide`; an accessible Swagger page; CDN files pinned with integrity hashes and a narrower policy; a second real-outage suite of code-level faults, its dev/test split frozen at 15:53 before any live call. |
-| Nov 15, 21:15 | The last 10 code-level cases run under a second spend cap, so that suite covers all 81 held-out cases. |
+- **Your stack: new, and not yet run against a real Prometheus.** The lab → Slack → Postgres loop ran end to end on the live site; the alert hook and the Prometheus queries are tested only against fakes. A hand-over is a Slack message; nothing pages anyone. Sherlog never rolls back anything in your system, and there are no user accounts: anyone with a Slack link can give feedback.
+- **Moriarty's duels are few, and its plans are limited:** one fault and at most one decoy on our eight-service system.
 
 ## Built with
 
-Python, FastAPI and the Anthropic Python SDK, with Claude Haiku 5.5, Sonnet 5.5 and Opus 5.5 (tool use, adaptive thinking, strict tool schemas); vanilla JavaScript, canvas and SVG; three.js (MIT) for the 3D call graph, the ribbon and the liquid surface; the Geist and Geist Mono fonts (SIL Open Font License); pytest, Playwright and axe-core for the tests and audits; deployed on Vercel. GLM-5.3 and gpt-oss-120b (open weights), served by the Fireworks AI API, for the open-model comparison ([docs/open-model.md](docs/open-model.md)). Developed with Claude Code as an AI pair programmer.
+Python, FastAPI and the Anthropic Python SDK, with Claude Haiku 5.5, Sonnet 5.5 and Opus 5.5 (tool use, adaptive thinking, strict tool schemas); vanilla JavaScript, canvas and SVG; three.js (MIT) for the 3D call graph, the ribbon and the liquid surface; the Geist and Geist Mono fonts (SIL Open Font License); pytest, Playwright and axe-core for the tests and audits; deployed on Vercel, with Vercel Sandbox for the chaos lab, Upstash Redis, Neon Postgres (psycopg) and Slack incoming webhooks. GLM-5.3 and gpt-oss-120b (open weights), served by the Fireworks AI API, for the open-model comparison. Developed with Claude Code as an AI pair programmer.
 
-**AI use.** Claude Code wrote and tested code under our direction, several features at once in separate agent worktrees, which the `merge:` commits in the history join back together. Claude Haiku 5.5, Sonnet 5.5 and Opus 5.5 power the investigator, and every recorded investigation in [`runs/`](runs) is theirs. The verifier, the blast-radius check, the call-graph rule and the rollback check are plain code, with no AI.
+**AI use.** Claude Code wrote and tested code under our direction, several features at once in separate agent worktrees. Claude Haiku 5.5, Sonnet 5.5 and Opus 5.5 power the investigator, and every recorded investigation in [`runs/`](runs) is theirs; Claude Haiku 5.5 is also Moriarty. The verifier, the blast-radius check, the call-graph rule, the rollback check and Moriarty's fairness rule are plain code, with no AI.
 
 ## License
 

@@ -24,11 +24,16 @@ Each page is the repository's markdown (docs/*.md, and the README's "How it work
 
 - [How it works](https://sherlog-jade.vercel.app/guide/how-it-works): the alarm, the agent and its read-only tools, the citation verifier, the 80% rule, the blast radius and the rollback replay
 - [Real outages](https://sherlog-jade.vercel.app/guide/real-benchmark): the public benchmark of 252 held-out real outages: the protocol and every table
+- [Real companies' data](https://sherlog-jade.vercel.app/guide/real-company-data): an ISP's and a bank's production telemetry (78 and 158 injected faults): Sherlog 70.5% and 79.1% against 57.7% and 65.8% for the no-AI rule; a random forest trained on the bank's labelled faults gets 84%
 - [A real running system](https://sherlog-jade.vercel.app/guide/real-system): 30 outages on eight real services, with real faults and real rollbacks
+- [Run it on your stack](https://sherlog-jade.vercel.app/guide/production): Prometheus, Alertmanager, Slack and Postgres: the variables, an example config and what has been tested
+- [Controlled benchmark](https://sherlog-jade.vercel.app/guide/controlled-benchmark): the simulated shop's decoy mode and rollback replay, every table with intervals, and open-weights models
 - [MCP connector](https://sherlog-jade.vercel.app/guide/mcp): how to connect, each tool with an example call and answer
 - [Bring your own outage](https://sherlog-jade.vercel.app/guide/bring-your-own): the upload format, its checks and limits, and a converter for metric range-query exports
 - [Open-weights models](https://sherlog-jade.vercel.app/guide/open-model): two open-weights models behind the same gate
 - [Reproducibility](https://sherlog-jade.vercel.app/guide/reproducibility): every recorded run re-run from its seed, and a mutation check
+- [Accessibility, reliability and tests](https://sherlog-jade.vercel.app/guide/quality): WCAG 2.2 AA and how it was measured, the reliability measures, and every test file
+- [How it was built](https://sherlog-jade.vercel.app/guide/how-it-was-built): a dated log of the first two days
 
 ## MCP connector
 

@@ -111,7 +111,9 @@ after a test case of system C failed the upload checks. It is in the commit that
 any test-set live call. No change came from a result on a test case, and the dev runs showed nothing that needed
 changing in the prompt or in Sherlog. (A later fix to how an upload is exported, 103aa52, changes nothing the runs
 used.) The times are this machine's local clock and are self-attested: the split commit was not pushed anywhere
-before the runs. Only test-set numbers are reported below; dev is separate.
+before the runs. The commits named on this page are in the original history, which was squashed into one public
+commit on 3 December 2026, so their hashes and times can no longer be checked in the repository either. Only
+test-set numbers are reported below; dev is separate.
 
 **The window, as the benchmark hands it to every method.** Every method in the benchmark is told the injection
 time. Sherlog gets it the same way: the converter cuts a 10-minute window with the injection exactly at tick 60

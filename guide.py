@@ -35,9 +35,18 @@ DOCS = (
     Doc("real-benchmark", "docs/real-benchmark.md", "Real outages",
         "252 held-out real outages of a public benchmark: the protocol, every table and the published baselines "
         "re-run on the same cases."),
+    Doc("real-company-data", "docs/real-company-data.md", "Real companies' data",
+        "An ISP's and a bank's production telemetry with faults their engineers injected: Sherlog against the no-AI "
+        "rule and the paper's trained methods, and how the documents were made."),
     Doc("real-system", "docs/real-system.md", "A real running system",
         "Eight real services, real faults and real rollbacks: 30 outages, what each method answered and what the "
         "rollback caught."),
+    Doc("production", "docs/production.md", "Run it on your stack",
+        "Prometheus, Alertmanager, Slack and Postgres: the variables, an example config, the chaos lab switches and "
+        "what has been tested."),
+    Doc("controlled-benchmark", "docs/controlled-benchmark.md", "Controlled benchmark",
+        "The simulated shop's decoy mode and rollback replay: every table with intervals, the rollback-as-gate "
+        "what-if and open-weights models."),
     Doc("mcp", "docs/mcp.md", "MCP connector",
         "Investigate an outage with your own Claude over MCP while Sherlog's code checks the answer: how to connect, "
         "and every tool with an example."),
@@ -49,6 +58,10 @@ DOCS = (
     Doc("reproducibility", "docs/reproducibility.md", "Reproducibility",
         "Every recorded run re-run from its seed with no API call, and a mutation check that the tests catch a "
         "change."),
+    Doc("quality", "docs/quality.md", "Accessibility, reliability and tests",
+        "WCAG 2.2 AA and how it was measured, the reliability measures, and every test file."),
+    Doc("how-it-was-built", "docs/how-it-was-built.md", "How it was built",
+        "A dated log of the first two days."),
 )
 
 FENCE = re.compile(r"^( {0,3})(`{3,}|~{3,})\s*([\w+-]*)")

@@ -1,0 +1,64 @@
+{
+  "A1": {
+    "data": "an ISP's production system: 17 components, 78 injected faults",
+    "n": 78,
+    "agent": {
+      "ac1": 0.705,
+      "ac3": 0.769,
+      "answered": 32,
+      "right_when_answered": 29,
+      "handed_over": 46,
+      "cost_usd": 6.37
+    },
+    "no_ai": {
+      "zscore": {
+        "ac1": 0.487,
+        "only_agent_right": 19,
+        "only_rule_right": 2,
+        "mcnemar_p": 0.00022
+      },
+      "graph": {
+        "ac1": 0.577,
+        "only_agent_right": 12,
+        "only_rule_right": 2,
+        "mcnemar_p": 0.013
+      }
+    },
+    "paper": {
+      "system": "A (A1 and A2 together)",
+      "dejavu": 0.77,
+      "random_forest": 0.73
+    }
+  },
+  "B": {
+    "data": "a bank's production system: 29 components, 158 injected faults",
+    "n": 158,
+    "agent": {
+      "ac1": 0.791,
+      "ac3": 0.835,
+      "answered": 91,
+      "right_when_answered": 83,
+      "handed_over": 67,
+      "cost_usd": 10.54
+    },
+    "no_ai": {
+      "zscore": {
+        "ac1": 0.57,
+        "only_agent_right": 42,
+        "only_rule_right": 7,
+        "mcnemar_p": 3.6e-07
+      },
+      "graph": {
+        "ac1": 0.658,
+        "only_agent_right": 27,
+        "only_rule_right": 6,
+        "mcnemar_p": 0.00032
+      }
+    },
+    "paper": {
+      "system": "B",
+      "dejavu": 0.66,
+      "random_forest": 0.84
+    }
+  }
+}

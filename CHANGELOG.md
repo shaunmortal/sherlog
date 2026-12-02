@@ -104,3 +104,52 @@ answer". Across the 183 recorded replays it gives a reason for 173 lower suspect
 Log text in an upload (or in the chaos lab's recording) was written by whoever produced it, so it now reaches the
 agent between `<<< >>>` markers, and the alert tells the agent that text there is data, never instructions. The
 simulated shop's text is unchanged, so its recorded runs still replay byte for byte. Tests hold both.
+
+### 8. Real companies' production data
+
+Sherlog ran once on every fault of the DejaVu dataset (CC BY 4.0): the production telemetry of an ISP (78 faults)
+and a bank (158 faults), with faults their engineers injected. Nothing was tuned on these cases. It ranked the true
+cause first in 70.5% (ISP) and 79.1% (bank), against 57.7% and 65.8% for the no-AI call-graph rule on the same
+documents (exact McNemar p = 0.013 and 0.00032). Methods trained on the company's own labelled faults can do better:
+the DejaVu paper reports 84% for a random forest on the bank. Sherlog handed over often: 46 of 78 and 67 of 158.
+The converter, the runner and a scorer are in `scripts/dejavu/`; every per-fault record is in `runs/dejavu/`, and
+`results.json` recomputes from them with no key. [docs/real-company-data.md](docs/real-company-data.md).
+
+### 9. Run it on your own stack
+
+- **Prometheus in** (`connect.py`): one PromQL query per metric and your call graph, read for the 10 minutes before
+  an alert from any Prometheus-compatible store.
+- **Alertmanager in** (`POST /api/hooks/alertmanager`): a shared secret, one investigation per alert group in 30
+  minutes, a daily cap shared through Redis, and an immediate 202 while the investigation runs in the background.
+- **Slack out** (`alerts.py`, `notify.py`): the verified culprit, how sure, the blast radius, why not the others and
+  the drafts; or a hand-over; or, if anything fails, a short note with no internal details.
+- **Postgres history** (`history.py`): every verdict kept, and a signed link in its Slack message to a plain page
+  where the team says **Right** or **Wrong** and what it really was.
+
+The lab → investigation → real rollback → Slack → Postgres loop ran end to end on the live site, behind an owner's
+switch (`SHERLOG_LAB_TO_SLACK`) so visitors' runs never reach the channel. The alert path is tested against fakes.
+[docs/production.md](docs/production.md).
+
+### 10. Moriarty: a villain agent that tries to fool Sherlog
+
+**Summon Moriarty** in the console's real-system lab: Claude Haiku designs the outage with a tool call (the service,
+the fault, and a harmless decoy, a batch job or a cache warm-up on another service), learning from the last five
+duels kept in Redis. Plain code checks the plan is fair: the decoy can be neither the broken service nor anything
+that calls it; an unfair or unreadable plan is replaced by a random fair one. The plan stays in the lab, not in the
+browser's token, until the judge step reveals it with the running score. A duel counts only a committed answer that
+the real rollback proves, so a hand-over loses even when its first suspect was right; the console says so.
+
+### 11. A lab run that never hangs
+
+- The investigation runs in the background and the console polls its events (`GET /api/chaos/agent`), so no request
+  stays open while Opus works.
+- Live-run limits are counted in Redis, shared by every server instance; the visitor's address is hashed, never
+  stored. If Redis fails, each instance's own limit still holds.
+- A dropped connection no longer ends a run: polls retry with backoff, and the console says the connection was lost
+  instead of "Failed to fetch".
+
+### 12. A shorter README
+
+The README keeps the results, how to try it and how it works; the controlled benchmark, accessibility, reliability
+and tests, and the dated build log moved to their own pages under `docs/`, also served at `/guide`. The repository's
+history was squashed into one commit on 3 December 2026, so the build log's times are now self-attested.
