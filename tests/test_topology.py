@@ -180,6 +180,9 @@ def test_the_agent_gets_the_uploads_services_in_its_prompt_alert_and_tool_schema
 
     assert verdict["answer"] == CAUSE and verdict["causes"][0]["verified"]
     assert request["system"].startswith("You are the on-call engineer for a system built from 5 services. ")
+    # real telemetry gets the rules every recorded upload run used: in it a busy service's slowness often shows only
+    # in its callers, so the harm rule (made for systems that measure their own harm) cost 2.8 points on 252 outages
+    assert inv.CAUSE_VS_VICTIMS in request["system"] and inv.HARM_NOT_SIZE not in request["system"]
     assert "shop" not in request["system"]
     assert "Services: gateway, auth, orders, inventory, payments." in request["messages"][0]["content"]
     enums = [t["input_schema"]["properties"]["service"]["enum"] for t in request["tools"]
@@ -299,9 +302,8 @@ def _sha(value) -> str:
 
 def test_the_shops_prompt_and_tool_schemas_are_byte_identical_to_the_recorded_runs():
     assert _sha(inv.RECORDED_SYSTEM) == SHOP_PROMPT_SHA256
-    # the live prompt differs from the recorded one by the harm rule alone (added 3 Dec 2026)
-    assert inv.SYSTEM == inv.RECORDED_SYSTEM.replace(inv.RECORDED_CAUSE_VS_VICTIMS,
-                                                     f"{inv.RECORDED_CAUSE_VS_VICTIMS} {inv.HARM_NOT_SIZE}")
+    # the live shop prompt differs from the recorded one by the harm rule alone (added 3 Dec 2026)
+    assert inv.SYSTEM == inv.RECORDED_SYSTEM.replace(inv.CAUSE_VS_VICTIMS, inv.SELF_MEASURED_RULES)
     assert _sha(inv.TOOLS) == SHOP_TOOLS_SHA256
     assert _sha(inv.tools_without("get_logs", "get_metric", "get_dependencies")) == ONE_SHOT_TOOLS_SHA256
     for inc in (sim.simulate("payment", "errors", seed=3), _shop_upload()):

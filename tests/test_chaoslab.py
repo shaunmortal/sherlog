@@ -367,3 +367,17 @@ def test_an_integrations_lab_run_never_reaches_the_owners_slack(api, backend, mo
     lab = api.post("/api/chaos", json={"service": CAUSE, "fault": "latency"}, headers=site).json()["lab"]
     _stream(api.post("/api/chaos/investigate", json={"lab": lab}, headers=site))
     assert api.post("/api/chaos/judge", json={"lab": lab}, headers=site).json()["events"][0]["proves"]
+
+
+def test_the_labs_incident_says_every_service_measures_its_own_harm_so_the_harm_rule_applies():
+    seen = []
+
+    def agent(inc):
+        seen.append(inc)
+        yield from _answering(CAUSE)(inc)
+
+    backend = ScriptedBackend()
+    backend.start(CAUSE, "latency")
+    list(chaoslab.investigate(backend, "lab1", agent))
+    assert seen[0].self_measured
+    assert investigate.HARM_NOT_SIZE in investigate.system_prompt(seen[0])

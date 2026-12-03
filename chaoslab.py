@@ -17,6 +17,7 @@ Time runs 10x fast (0.5 s ticks), so a run takes about two minutes.
 from __future__ import annotations
 
 import base64
+import dataclasses
 import hashlib
 import hmac
 import io
@@ -267,7 +268,8 @@ def recorded(raw: list[dict]) -> tuple[dict, sim.Incident] | None:
     samples = [e["sample"] for e in raw if e["type"] == "tick"]
     doc, _ = plan_.to_document(samples, [tuple(line) for line in window["logs"]], window["start"],
                                window["tick_seconds"])
-    return doc, plan_.incident(doc)
+    # the lab's services measure their own latency and errors, so the agent may weigh harm over size
+    return doc, dataclasses.replace(plan_.incident(doc), self_measured=True)
 
 
 def _suspect(verdict: dict | None) -> str | None:

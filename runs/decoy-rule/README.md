@@ -28,5 +28,14 @@ held-out test. The real lab's evidence is small: with the final wording, Sherlog
 once; Sherlog answered `gateway` at 85% and the real rollback ended the outage). With the earlier wordings it won
 one duel and lost three; with the recorded prompt it won none of three.
 
-The published benchmarks (252 real outages, the two companies' data, the controlled tables) were measured with the
-recorded prompt, before this rule.
+## Where the rule applies: only where every service measures its own harm
+
+The rule was then run on the 252 real outages of the public benchmark (`runs/real-benchmark/test/auto-harm-rule.jsonl`,
+same converted cases, the no-AI rankings reproduced 252 of 252): AC@1 fell from 92.5% to 89.7% (9 cases only the
+recorded prompt got right, 2 only the rule did; McNemar p = 0.065), with the same 6 wrong answers. Seven of the nine
+were CPU and disk faults: in real telemetry a busy service's own latency is often not measured, or stays normal, and
+the slowness shows in its callers, so "its latency stayed normal, so it slows nobody" is not true there.
+
+So the rule is given only to an incident whose services measure their own latency and errors: the shop's simulator
+and Sherlog's real lab (`self_measured`, set by `chaoslab.recorded`). Uploads, the Jira app's files, the MCP
+connector and every real benchmark keep the recorded rules, the prompt the published numbers were measured with.

@@ -39,19 +39,22 @@ SERIES_POINTS_SHOWN = 12
 FAULT_TYPES = (*sim.FAULTS, "unknown")
 
 # how to tell the cause from its victims: in the agent's prompt, and in the MCP connector's investigate_outage prompt
-RECORDED_CAUSE_VS_VICTIMS = (
+CAUSE_VS_VICTIMS = (
     "A broken service makes everything that calls it look unhealthy too, so tell the cause apart from its victims: "
     "the cause is an unhealthy service whose problem is not explained by anything it calls. A caller's log line about "
     "a failed or slow RPC points at the callee, not at the caller. Some warnings are routine noise.")
-# added 3 Dec 2026, after outages with a decoy (a harmless CPU or memory jump on another service) fooled the agent;
-# every run recorded before then used the rule above alone
+# added 3 Dec 2026, after outages with a decoy (a harmless CPU or memory jump on another service) fooled the agent in
+# Sherlog's lab. It holds only where every service measures its own latency and errors (the shop, the lab): in real
+# telemetry a busy service's slowness often shows only in its callers, and on the 252 real outages the rule cost 2.8
+# points (runs/real-benchmark/test/auto-harm-rule.jsonl). Uploads keep the rule above alone, as every run recorded
+# before then used it.
 HARM_NOT_SIZE = (
     "Weigh the harm, not the size of a deviation: slowness and errors are what callers and users feel, and a service "
     "whose CPU or memory jumped while its own latency and error rate stayed normal slows nobody down, so however large "
     "the jump, it cannot be why other services are slow or failing. And when nothing is slow or failing but CPU or "
     "memory moved on more than one service, a reading that keeps climbing (a leak, a log saying it is still growing) "
     "is a fault getting worse, more likely the cause than one that jumped to a new level and then holds it.")
-CAUSE_VS_VICTIMS = f"{RECORDED_CAUSE_VS_VICTIMS} {HARM_NOT_SIZE}"
+SELF_MEASURED_RULES = f"{CAUSE_VS_VICTIMS} {HARM_NOT_SIZE}"
 
 
 def _system(system: str, users: str, rules: str = CAUSE_VS_VICTIMS) -> str:
@@ -72,14 +75,18 @@ service names and no speculation."""
 
 
 SHOP = (f"an online shop built from {len(sim.SERVICES)} microservices", "shoppers")
-SYSTEM = _system(*SHOP)  # the shop's prompt
+SYSTEM = _system(*SHOP, SELF_MEASURED_RULES)  # the shop's prompt
 # the shop's prompt as every run recorded before 3 Dec 2026 used it (runs/bench*.jsonl, the console's replays)
-RECORDED_SYSTEM = _system(*SHOP, RECORDED_CAUSE_VS_VICTIMS)
+RECORDED_SYSTEM = _system(*SHOP)
 
 
 def system_prompt(inc: sim.Incident) -> str:
-    """The shop's prompt, or the same prompt about an upload's own system."""
-    return SYSTEM if inc.calls is None else _system(f"a system built from {len(inc.services)} services", "its users")
+    """The shop's prompt, or the same prompt about an upload's own system, with the harm rule only when every
+    service measures its own latency and errors."""
+    if inc.calls is None:
+        return SYSTEM
+    rules = SELF_MEASURED_RULES if inc.self_measured else CAUSE_VS_VICTIMS
+    return _system(f"a system built from {len(inc.services)} services", "its users", rules)
 
 
 def _tool(name: str, description: str, properties: dict) -> dict:

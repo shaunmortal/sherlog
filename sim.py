@@ -129,6 +129,8 @@ class Incident:
     calls: dict[str, tuple[str, ...]] | None = None
     # an upload's own metric names, of which each service reports one or more; the shop's are the four
     metrics: tuple[str, ...] = METRICS
+    # every service measures its own latency and errors (Sherlog's lab), so the agent gets the harm rule
+    self_measured: bool = False
 
     @cached_property
     def services(self) -> tuple[str, ...]:
