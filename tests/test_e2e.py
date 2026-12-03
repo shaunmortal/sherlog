@@ -53,7 +53,7 @@ def test_the_story_pages_one_h1_is_its_visible_headline_and_results_lead_with_th
     page.goto(f"{URL}/", wait_until="networkidle")
     heading = page.locator("h1")
     sync_api.expect(heading).to_have_count(1)
-    sync_api.expect(heading).to_have_text("An AI on-call investigator that has to prove its answer.")
+    sync_api.expect(heading).to_have_text("When an app breaks, Sherlog finds the culprit, and proves it by undoing it.")
     sync_api.expect(heading).to_be_in_viewport()
     # it fades in on load (about a second), not when scrolled to
     sync_api.expect(heading).to_have_css("opacity", "1", timeout=3_000)  # no string eval: the page's CSP forbids it
