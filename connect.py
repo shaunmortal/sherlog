@@ -12,8 +12,11 @@ Each query returns one series per service, labelled with service_label (for exam
 """
 from __future__ import annotations
 
+import ipaddress
 import json
 import os
+import socket
+import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable, Mapping
@@ -40,6 +43,21 @@ class Source:
     token: str | None = None
 
 
+def _source(url: str, config: Mapping, token: str | None, where: str) -> Source:
+    """A store from its URL and config, checked; `where` names the config in the errors."""
+    queries = config.get("queries") or {}
+    missing = [m for m in sim.METRICS if not isinstance(queries.get(m), str) or not queries[m].strip()]
+    if missing:
+        raise ValueError(f"{where} needs a PromQL query for {', '.join(missing)}")
+    calls = config.get("calls")
+    if calls is not None and not (isinstance(calls, Mapping) and all(
+            isinstance(k, str) and isinstance(v, list) and all(isinstance(x, str) for x in v) for k, v in calls.items())):
+        raise ValueError(f"{where}: calls must map each service to the list of services it calls")
+    return Source(url=url, queries={m: queries[m] for m in sim.METRICS},
+                  service_label=str(config.get("service_label") or "service"), calls=calls,
+                  rename=dict(config.get("rename") or {}), token=token or None)
+
+
 def source_from_env(env: Mapping[str, str] = os.environ) -> Source | None:
     """The team's store as configured, None when no store is configured, ValueError when the config is wrong."""
     url = env.get("SHERLOG_PROM_URL", "").strip().rstrip("/")
@@ -51,13 +69,34 @@ def source_from_env(env: Mapping[str, str] = os.environ) -> Source | None:
         config = json.loads(env.get("SHERLOG_PROM_CONFIG") or "{}")
     except ValueError as exc:
         raise ValueError(f"SHERLOG_PROM_CONFIG is not valid JSON: {exc}") from None
-    queries = config.get("queries") or {}
-    missing = [m for m in sim.METRICS if not isinstance(queries.get(m), str) or not queries[m].strip()]
-    if missing:
-        raise ValueError(f"SHERLOG_PROM_CONFIG needs a PromQL query for {', '.join(missing)}")
-    return Source(url=url, queries={m: queries[m] for m in sim.METRICS},
-                  service_label=str(config.get("service_label") or "service"), calls=config.get("calls"),
-                  rename=dict(config.get("rename") or {}), token=env.get("SHERLOG_PROM_TOKEN") or None)
+    return _source(url, config, env.get("SHERLOG_PROM_TOKEN"), "SHERLOG_PROM_CONFIG")
+
+
+def source_from_request(url: str, config: Mapping | None, token: str | None) -> Source:
+    """A store an integration names (the Jira app's settings): https only, the config checked as the server's is."""
+    url = url.strip().rstrip("/")
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme != "https" or not parts.hostname or parts.username or parts.password:
+        raise ValueError("the store's URL must be https://host[/path], with no user name or password in it")
+    return _source(url, config or {}, token, "the store's config")
+
+
+def _public(host: str) -> bool:
+    """Whether every address `host` resolves to is on the public internet: no private, loopback, link-local
+    (cloud metadata) or reserved address, so a named store cannot reach the server's own network."""
+    try:
+        infos = socket.getaddrinfo(host, 443, proto=socket.IPPROTO_TCP)
+    except OSError:
+        return False
+    return bool(infos) and all(ipaddress.ip_address(info[4][0].split("%")[0]).is_global for info in infos)
+
+
+class _NoRedirects(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):  # a redirect could point inside; urllib then raises its 3xx
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirects)
 
 
 def query_url(source: Source, promql: str, start: float, end: float) -> str:
@@ -73,6 +112,29 @@ def http_fetch(source: Source) -> Fetch:
     def get(url: str) -> dict:
         with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=QUERY_TIMEOUT_SECONDS) as res:
             body = res.read(MAX_ANSWER_BYTES + 1)
+        if len(body) > MAX_ANSWER_BYTES:
+            raise ValueError("the store's answer is too large for one 10-minute window")
+        return json.loads(body)
+
+    return get
+
+
+def safe_fetch(source: Source) -> Fetch:
+    """http_fetch for a store a caller named: its host must resolve to public addresses only, and redirects are
+    refused. ponytail: the name is resolved again on connect, so DNS rebinding stays possible; pin the address
+    in the connection if stores named by untrusted callers ever reach this (today only the partner key does)."""
+    host = urllib.parse.urlsplit(source.url).hostname or ""
+    headers = {"Accept": "application/json", **({"Authorization": f"Bearer {source.token}"} if source.token else {})}
+
+    def get(url: str) -> dict:
+        if urllib.parse.urlsplit(url).hostname != host or not _public(host):
+            raise ValueError(f"{host} is not a public address, so Sherlog will not query it")
+        try:
+            with _OPENER.open(urllib.request.Request(url, headers=headers), timeout=QUERY_TIMEOUT_SECONDS) as res:
+                body = res.read(MAX_ANSWER_BYTES + 1)
+        except urllib.error.HTTPError as exc:
+            raise ValueError(f"the store answered {exc.code}" + (" (a redirect, refused)" if 300 <= exc.code < 400
+                                                                  else "")) from None
         if len(body) > MAX_ANSWER_BYTES:
             raise ValueError("the store's answer is too large for one 10-minute window")
         return json.loads(body)

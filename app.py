@@ -38,6 +38,7 @@ import bench
 import byo
 import chaoslab
 import connect
+import demoprom
 import guide
 import moriarty
 import history
@@ -965,20 +966,114 @@ async def job_investigate(request: Request) -> dict:
     if not notify.redis_configured():
         raise HTTPException(503, "This server keeps no shared state, so it cannot run jobs; use POST /api/investigate.")
     body = await _read_capped(request, InvestigateRequest)
-    incident = byo.to_incident(body.incident)
+    return _start_job(request, byo.to_incident(body.incident), body.model)
+
+
+def _start_job(request: Request, incident: sim.Incident, model: str) -> dict:
+    """Start an investigation in the background and hand back its signed job token, after the live checks."""
     if incident.alarm is None:
         raise HTTPException(422, "No alarm fired in this telemetry, so there is nothing to investigate.")
-    if paused := _model_refusal(body.model):
+    if paused := _model_refusal(model):
         raise HTTPException(403, paused)
     refusal = _take_live_slot(_client_ip(request))
     if refusal:
         raise HTTPException(429, refusal)
     job = secrets.token_urlsafe(16)
     events = investigate.incident_events(incident, client=_live_client(),
-                                         model=investigate.MODELS.get(body.model, investigate.AUTO))
+                                         model=investigate.MODELS.get(model, investigate.AUTO))
     untold = _enrich((e for e in events if e["type"] != "truth"), incident)
     _in_background(lambda: _push_events(_job_key(job), untold))
     return {"job": chaoslab.sign({"job": job}, _lab_secret())}
+
+
+# --- monitoring stores: an integration names its team's Prometheus, Sherlog reads the 10 minutes before ----------
+
+SOURCE_LOOKBACK_SECONDS = 24 * 3600  # an incident up to a day old can still be investigated from its store
+SOURCE_CLOCK_SKEW_SECONDS = 60
+
+
+class SourceSpec(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    url: str = Field(max_length=500)
+    token: str | None = Field(default=None, max_length=4000)
+    config: dict | None = None
+
+
+class SourceRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    source: SourceSpec
+    end: float | None = None  # unix seconds, the incident's moment; now when omitted
+    model: Literal[(*investigate.MODELS, investigate.AUTO)] = "auto"
+
+
+def _is_demo_store(url: str, request: Request) -> bool:
+    parts = urllib.parse.urlsplit(url.strip().rstrip("/"))
+    return parts.path == demoprom.PATH and parts.hostname in {request.url.hostname, "sherlog-jade.vercel.app"}
+
+
+async def _store_document(request: Request, body: SourceRequest) -> tuple[dict, float, bool]:
+    """The incident document for the 10 minutes before `end`, read from the named store: (doc, end, demo).
+    Sherlog's own demo store is answered in-process; any other needs the partner key, since the server fetches it."""
+    now = time.time()
+    end = now if body.end is None else body.end
+    if not now - SOURCE_LOOKBACK_SECONDS <= end <= now + SOURCE_CLOCK_SKEW_SECONDS:
+        raise HTTPException(422, "end must be within the last day.")
+    if _is_demo_store(body.source.url, request):
+        source = connect.Source(url=body.source.url, queries=demoprom.QUERIES)
+        fetch, demo = (lambda url: demoprom.fetch(url, end)), True
+    else:
+        if _partner_site(request) is None:
+            raise HTTPException(403, "Only a trusted integration may name its own store; try Sherlog's demo store.")
+        try:
+            source = connect.source_from_request(body.source.url, body.source.config, body.source.token)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+        fetch, demo = connect.safe_fetch(source), False
+    try:
+        doc = await asyncio.to_thread(connect.fetch_document, source, end, fetch)
+    except (ValueError, OSError) as exc:
+        raise HTTPException(502, f"Could not read the store: {exc}") from None
+    return doc, end, demo
+
+
+@app.get(demoprom.PATH + "/api/v1/query_range")
+def demo_query_range(query: str = Query(max_length=200), start: float = Query(), end: float = Query()) -> dict:
+    """Sherlog's demo store, Prometheus-compatible: the simulated shop, with this hour's outage in progress now."""
+    if end - start > SOURCE_LOOKBACK_SECONDS:
+        raise HTTPException(422, "Ask for at most a day at a time.")
+    now = time.time()
+    return demoprom.answer(query, start, end, now - now % sim.TICK_SECONDS)
+
+
+@app.get(demoprom.PATH + "/truth")
+def demo_truth(at: float = Query()) -> dict:
+    """What the demo store broke for the outage at `at`: for showing after an investigation, never to the agent."""
+    return demoprom.truth(at)
+
+
+@app.post("/api/sources/check")
+async def source_check(request: Request) -> dict:
+    """Test a store before saving it: read the 10 minutes before `end` and say what was found, with no AI."""
+    body = await _read_capped(request, SourceRequest)
+    doc, end, demo = await _store_document(request, body)
+    incident = byo.to_incident(byo.IncidentDoc.model_validate(doc))
+    abnormal = [s for s in sim.zscore_ranking(incident) if investigate._sustained(incident, s)][:5]
+    return {"services": list(incident.services), "alarm": incident.alarm is not None, "abnormal": abnormal,
+            "demo": demo, "end": end}
+
+
+@app.post("/api/jobs/investigate-source", status_code=202)
+async def job_investigate_source(request: Request) -> dict:
+    """Investigate the 10 minutes before `end` straight from a monitoring store, as a polled job (see
+    /api/jobs/investigate). The answer says whether the store was Sherlog's demo, whose truth can be read after."""
+    if not _live_enabled():
+        raise HTTPException(503, "Live mode is off on this server.")
+    if not notify.redis_configured():
+        raise HTTPException(503, "This server keeps no shared state, so it cannot run jobs.")
+    body = await _read_capped(request, SourceRequest)
+    doc, end, demo = await _store_document(request, body)
+    started = _start_job(request, byo.to_incident(byo.IncidentDoc.model_validate(doc)), body.model)
+    return {**started, "demo": demo, "end": end}
 
 
 @app.get("/api/jobs/events")
