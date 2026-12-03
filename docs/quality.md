@@ -36,7 +36,7 @@ The story page, the console and the status page were built to WCAG 2.2 AA.
 
 ## Tests
 
-1,920 pytest tests run in CI on every push and pull request, with no API key:
+1,921 pytest tests run in CI on every push and pull request, with no API key:
 
 | File | Tests | What it covers |
 |---|---:|---|
@@ -47,7 +47,7 @@ The story page, the console and the status page were built to WCAG 2.2 AA.
 | [`tests/test_mcp.py`](../tests/test_mcp.py) | 65 | The MCP connector's lifecycle, tools and errors, `llms.txt`, and that the README and `llms.txt` quote the real outages as `results.json` has them |
 | [`tests/test_guide.py`](../tests/test_guide.py) | 54 | The docs pages' renderer, their routes, and that every internal link and anchor resolves |
 | [`tests/test_api.py`](../tests/test_api.py) | 45 | Every route and every failure path of a live run, and the live-run limits shared through Redis |
-| [`tests/test_sources.py`](../tests/test_sources.py), [`tests/test_fixcheck.py`](../tests/test_fixcheck.py) | 22 | Monitoring stores: the demo store, the checks on a named store (https only, public addresses, no redirects, the partner key), a store's own service names with no call graph, and checking a fix after a rollback |
+| [`tests/test_sources.py`](../tests/test_sources.py), [`tests/test_fixcheck.py`](../tests/test_fixcheck.py) | 23 | Monitoring stores: the demo store, the checks on a named store (https only, public addresses, no redirects, the partner key), a store's own service names with no call graph, and checking a fix after a rollback |
 | [`tests/test_topology.py`](../tests/test_topology.py) | 30 | Uploads with their own call graph, from the checks on `calls` to the agent, the routes and the converter |
 | [`tests/test_byo.py`](../tests/test_byo.py) | 26 | The upload format, triage and the converter |
 | [`tests/test_testbed.py`](../tests/test_testbed.py) | 22 | The real multi-process testbed's fault schedule, telemetry conversion, rollback decision and teardown |

@@ -1,10 +1,13 @@
 """Did the fix work? After a rollback, the last minute of readings against the incident's own healthy baseline;
 for Sherlog's demo store, this hour's outage replayed with the service rolled back, as the lab's proof does."""
 import time
+import urllib.parse
+from unittest import mock
 
 from fastapi.testclient import TestClient
 
 import app
+import connect
 import demoprom
 import fixcheck
 import sim
@@ -35,3 +38,31 @@ def test_checking_a_teams_own_store_needs_the_partner_key():
     named = {"source": {"url": "https://prom.example.com", "config": {"queries": {m: m for m in sim.METRICS}}},
              "end": time.time() - 60, "rolled_back": "api"}
     assert TestClient(app.app).post("/api/sources/verify-fix", json=named).status_code == 403
+
+
+def test_a_teams_own_store_is_read_again_and_judged_against_the_incidents_healthy_minutes(monkeypatch):
+    monkeypatch.setenv("SHERLOG_PARTNER_KEY", "partner-secret")
+    end = time.time() - 900
+    outage = demoprom._incident(end)
+
+    def store(now_shows: sim.Incident):
+        """The incident's 10 minutes as the demo store has them; today's 10 minutes show `now_shows`."""
+        def get(url):
+            asked = float(urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)["end"][0])
+            if asked < end + 300:
+                return demoprom.fetch(url, end)
+            with mock.patch.object(demoprom, "_incident", lambda at: now_shows):
+                return demoprom.fetch(url, asked - connect.STEP_SECONDS)
+        return lambda source: get
+
+    body = {"source": {"url": "https://prom.example.com", "config": {"queries": demoprom.QUERIES}}, "end": end,
+            "rolled_back": demoprom.scenario(end)[0]}
+    partner = {"x-sherlog-key": "partner-secret", "x-sherlog-site": "a.atlassian.net"}
+    monkeypatch.setattr(connect, "safe_fetch", store(sim.simulate(None, None, 7)))
+    fixed = TestClient(app.app).post("/api/sources/verify-fix", json=body, headers=partner)
+    assert fixed.status_code == 200, fixed.text
+    assert fixed.json() | {"checked_at": 0} == {"cleared": True, "still_abnormal": [], "demo": False,
+                                                 "method": "monitoring", "checked_at": 0}
+    monkeypatch.setattr(connect, "safe_fetch", store(outage))  # the rollback changed nothing
+    still = TestClient(app.app).post("/api/sources/verify-fix", json=body, headers=partner).json()
+    assert still["cleared"] is False and still["still_abnormal"]
