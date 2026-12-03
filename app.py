@@ -8,6 +8,7 @@ import asyncio
 import base64
 import hashlib
 import hmac
+import secrets
 import html
 import urllib.parse
 import json
@@ -200,7 +201,25 @@ def _model_refusal(model: str) -> str | None:
     return f"Live runs with {model} are paused; pick {', '.join(allowed)}, or watch a recorded outage."
 
 
+MAX_SITE_CHARS = 120
+
+
+def _partner_site(request: Request) -> str | None:
+    """The workspace a trusted integration speaks for (the Jira app sends its site), or None. Integrations call from
+    shared cloud addresses, so without this every one of their users would share one address's limits. Trusted only
+    with SHERLOG_PARTNER_KEY, which the integration keeps server-side."""
+    key = os.environ.get("SHERLOG_PARTNER_KEY", "")
+    given = request.headers.get("x-sherlog-key", "")
+    site = request.headers.get("x-sherlog-site", "").strip()[:MAX_SITE_CHARS]
+    if not key or not site or not hmac.compare_digest(given.encode(), key.encode()):
+        return None
+    return site
+
+
 def _client_ip(request: Request) -> str:
+    """Who the live-run limits count: a trusted integration's workspace, else the visitor's address."""
+    if site := _partner_site(request):
+        return f"site:{site}"
     # ponytail: Vercel sets x-real-ip to the visitor's address itself; a client-sent x-forwarded-for could
     # be forged to dodge the per-visitor limit. Behind another proxy, configure uvicorn --proxy-headers.
     return request.headers.get("x-real-ip") or (request.client.host if request.client else "unknown")
@@ -915,8 +934,11 @@ def _agent_key(lab: str) -> str:
 
 def _push_investigation(lab: str, events: Iterator[dict]) -> None:
     """Every event of a lab's investigation into a Redis list the browser polls, then an end marker."""
-    key = _agent_key(lab)
+    _push_events(_agent_key(lab), events)
 
+
+def _push_events(key: str, events: Iterator[dict]) -> None:
+    """Every event into a Redis list a client polls, then the end marker; a failure ends the list with a reason."""
     def push(event: dict) -> None:
         if notify.redis(["RPUSH", key, json.dumps(event)]) == 1:
             notify.redis(["EXPIRE", key, LAB_AGENT_TTL])
@@ -928,6 +950,47 @@ def _push_investigation(lab: str, events: Iterator[dict]) -> None:
         log.exception("lab investigation failed")
         push({"type": "error", "message": STREAM_FAILED})
     push({"type": "agent_end"})
+
+
+def _job_key(job: str) -> str:
+    return f"sherlog:job:{hashlib.sha256(job.encode()).hexdigest()[:24]}"
+
+
+@app.post("/api/jobs/investigate", status_code=202)
+async def job_investigate(request: Request) -> dict:
+    """POST /api/investigate without holding a request open: a signed job token at once, the same events read
+    afterwards from GET /api/jobs/events. For clients whose calls must end in seconds, such as the Jira app."""
+    if not _live_enabled():
+        raise HTTPException(503, "Live mode is off on this server. POST the incident to /api/triage for the no-AI checks.")
+    if not notify.redis_configured():
+        raise HTTPException(503, "This server keeps no shared state, so it cannot run jobs; use POST /api/investigate.")
+    body = await _read_capped(request, InvestigateRequest)
+    incident = byo.to_incident(body.incident)
+    if incident.alarm is None:
+        raise HTTPException(422, "No alarm fired in this telemetry, so there is nothing to investigate.")
+    if paused := _model_refusal(body.model):
+        raise HTTPException(403, paused)
+    refusal = _take_live_slot(_client_ip(request))
+    if refusal:
+        raise HTTPException(429, refusal)
+    job = secrets.token_urlsafe(16)
+    events = investigate.incident_events(incident, client=_live_client(),
+                                         model=investigate.MODELS.get(body.model, investigate.AUTO))
+    untold = _enrich((e for e in events if e["type"] != "truth"), incident)
+    _in_background(lambda: _push_events(_job_key(job), untold))
+    return {"job": chaoslab.sign({"job": job}, _lab_secret())}
+
+
+@app.get("/api/jobs/events")
+def job_events(job: str = Query(max_length=2000), start: int = Query(0, ge=0)) -> dict:
+    """A job's events since `start`, as the background run records them; the last is {"type": "agent_end"}."""
+    claims = chaoslab.verify(job, _lab_secret())
+    if not claims or "job" not in claims:
+        raise HTTPException(404, "No such job, or it has expired.")
+    if not notify.redis_configured():
+        raise HTTPException(503, "This server keeps no shared state, so it cannot run jobs.")
+    raw = notify.redis(["LRANGE", _job_key(claims["job"]), start, -1]) or []
+    return {"events": [json.loads(item) for item in raw], "next": start + len(raw)}
 
 
 @app.get("/api/chaos/agent")

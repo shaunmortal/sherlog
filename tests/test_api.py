@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 
 import app
 import bench
+import byo
 import investigate
 import sim
 
@@ -333,3 +334,64 @@ def test_if_redis_fails_the_instance_limit_still_holds(api, fake_agent, monkeypa
         raise OSError("redis unreachable")
     monkeypatch.setattr(notify, "redis", down)
     assert api.post("/api/break", json=BREAK).status_code == 200 and app._runs_today["count"] == 1
+
+
+# --- jobs: an investigation polled instead of streamed (the Jira app's calls must end in seconds) --------------------
+
+class _FakeRedis:
+    """INCR/EXPIRE for the limits, RPUSH/LRANGE for the job's events."""
+
+    def __init__(self):
+        self.lists, self.counts = {}, {}
+
+    def __call__(self, command):
+        op, key, *rest = command
+        if op == "INCR":
+            self.counts[key] = self.counts.get(key, 0) + 1
+            return self.counts[key]
+        if op == "RPUSH":
+            self.lists.setdefault(key, []).append(rest[0])
+            return len(self.lists[key])
+        if op == "LRANGE":
+            return self.lists.get(key, [])[rest[0]:]
+        return 1
+
+
+@pytest.fixture
+def shared(fake_agent, monkeypatch):
+    import notify
+    store = _FakeRedis()
+    monkeypatch.setenv("KV_REST_API_URL", "https://r.example")
+    monkeypatch.setenv("KV_REST_API_TOKEN", "t")
+    monkeypatch.setattr(notify, "redis", store)
+    monkeypatch.setattr(app, "_in_background", lambda work: work())
+    return store
+
+
+def test_a_job_runs_the_investigation_and_its_events_are_polled(api, shared):
+    started = api.post("/api/jobs/investigate", json={"incident": byo.sample(), "model": "haiku"})
+    assert started.status_code == 202
+    job = started.json()["job"]
+    first = api.get("/api/jobs/events", params={"job": job, "start": 0}).json()
+    kinds = [e["type"] for e in first["events"]]
+    assert "verdict" in kinds and "truth" not in kinds and kinds[-1] == "agent_end"
+    assert api.get("/api/jobs/events", params={"job": job, "start": first["next"]}).json()["events"] == []
+    assert api.get("/api/jobs/events", params={"job": "forged.token"}).status_code == 404
+
+
+def test_a_job_needs_shared_state(api, fake_agent, monkeypatch):
+    monkeypatch.delenv("KV_REST_API_URL", raising=False)
+    assert api.post("/api/jobs/investigate", json={"incident": byo.sample()}).status_code == 503
+
+
+def test_a_trusted_integration_is_limited_per_workspace_not_per_shared_address(api, shared, monkeypatch):
+    monkeypatch.setenv("SHERLOG_PARTNER_KEY", "partner-secret")
+    site_a = {"x-sherlog-key": "partner-secret", "x-sherlog-site": "a.atlassian.net"}
+    for _ in range(app.LIVE_RUNS_PER_IP_PER_HOUR):
+        assert api.post("/api/jobs/investigate", json={"incident": byo.sample()}, headers=site_a).status_code == 202
+    assert api.post("/api/jobs/investigate", json={"incident": byo.sample()}, headers=site_a).status_code == 429
+    site_b = {**site_a, "x-sherlog-site": "b.atlassian.net"}  # the same address, another workspace: its own limit
+    assert api.post("/api/jobs/investigate", json={"incident": byo.sample()}, headers=site_b).status_code == 202
+    wrong_key = {**site_b, "x-sherlog-key": "guess", "x-sherlog-site": "c.atlassian.net"}
+    request = type("R", (), {"headers": wrong_key, "client": None})()
+    assert app._client_ip(request) == "unknown"  # an untrusted claim falls back to the address
