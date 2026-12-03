@@ -496,6 +496,18 @@ z-score ranking named it first in 8 and the call-graph rule in 7.
 Everything in RE2's deviations applies unchanged: the agent's 5-minute baseline and 20-second look, WARN and
 ERROR lines only, the resampling and units, the proxy names, CIRCA's fallback and at most 5 submitted suspects.
 
+## A prompt rule tried on these cases, and kept out of them (3 December 2026)
+
+A rule written for decoys in Sherlog's lab ("weigh the harm, not the size of a deviation": a service whose CPU or
+memory jumped while its own latency and errors stayed normal slows nobody down) was run on the same 252 test cases
+before it could reach uploads. The data was rebuilt from the download and checked first: the no-AI rankings
+reproduced 252 of 252. With the rule, AC@1 was 89.7% against 92.5% (9 cases only the recorded prompt got right, 2
+only the rule did; McNemar p = 0.065), with the same 6 wrong answers. Seven of the nine were CPU and disk faults, whose
+slowness here shows in the callers while the faulty service's own latency stays normal or unmeasured. So the rule is
+given only to incidents whose services measure their own harm (the simulator and the lab), and every number on this
+page stays the uploads' live prompt. Record: `runs/real-benchmark/test/auto-harm-rule.jsonl` ($9.37, in
+`spend.jsonl`).
+
 ## Reproduce
 
 Every step but the live runs is free and needs no key. The benchmark's code runs in its own environment, never

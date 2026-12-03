@@ -153,3 +153,36 @@ the real rollback proves, so a hand-over loses even when its first suspect was r
 The README keeps the results, how to try it and how it works; the controlled benchmark, accessibility, reliability
 and tests, and the dated build log moved to their own pages under `docs/`, also served at `/guide`. The repository's
 history was squashed into one commit on 3 December 2026, so the build log's times are now self-attested.
+
+### 13. A job API and per-site limits, for integrations
+
+`POST /api/jobs/investigate` starts an investigation of a `sherlog-incident/1` document and answers `202` with a
+signed job token at once; `GET /api/jobs/events` reads its events back, so a caller with short time limits (a Forge
+function ends in 25 s) never waits on a request. A trusted integration names its site with `x-sherlog-key` and
+`x-sherlog-site`: each site then gets its own live-run limits, and its lab runs never reach the owner's Slack or
+incident history. The first such integration is [Sherlog for Jira](https://github.com/shaunmortal/sherlog-for-jira),
+a Forge app: an issue panel, automatic investigation of an attached file, a Rovo agent and MCP tools, and the
+post-incident review in Confluence. What it reads, sends and keeps: [docs/privacy.md](docs/privacy.md).
+
+### 14. Weigh the harm, not the size: decoys stop fooling the agent in the lab
+
+Moriarty won its first duels with a decoy: a harmless CPU or memory jump on another service, larger than the real
+fault's. The agent now gets one more rule, but only for incidents whose services measure their own latency and
+errors (the simulator and the real lab): a service whose CPU or memory jumped while its own latency and errors stayed
+normal slows nobody down. On the 44 decoy outages, confident wrong answers fell from 5 to 0-1; in the real lab, the
+final wording won both duels it fought. The same rule on the 252 real outages cost 2.8 points of AC@1 (89.7% against
+92.5%), mostly CPU and disk faults whose slowness shows only in their callers, so uploads, the Jira app, the MCP
+connector and every benchmark keep the recorded rules. Both runs are kept: [runs/decoy-rule](runs/decoy-rule/README.md)
+and `runs/real-benchmark/test/auto-harm-rule.jsonl`. The prompt every earlier recorded run used is still in the code,
+byte for byte, and pinned by a test.
+
+### 15. A daily canary
+
+The uptime check sees pages and health only. A second workflow, [`canary.yml`](.github/workflows/canary.yml), runs
+once a day what a person runs: it investigates the sample outage (it fails when the Claude API key or its credit
+does) and runs one real drill in the lab to its rollback (it fails when the sandbox does). About a cent a day.
+
+### 16. A sample outage to try
+
+`/static/samples/checkout-outage.json` is a recorded outage of the shop (checkout slow, the cause `cache`), so anyone
+can try an investigation without telemetry of their own; the Jira app investigates it in one click.

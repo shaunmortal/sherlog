@@ -22,7 +22,7 @@ The story page, the console and the status page were built to WCAG 2.2 AA.
 
 - **Status.** [`/status`](https://sherlog-jade.vercel.app/status) shows whether live investigations are on, how many recorded outages can be replayed, today's live runs against the daily limit, and the deployed version. [`GET /api/health`](https://sherlog-jade.vercel.app/api/health) returns the same as JSON. It makes no API calls and shows no secrets.
 - **Recorded outages always work.** All 183 recorded investigations replay with no API key, so the demo still works when live mode is off or the day's live runs are used up: the Opus agent's 176 (132 normal, 44 hard) and the 7 wrong hard-mode answers the rollback caught.
-- **Uptime.** Every page but `/docs`, and `/api/health`, answer `HEAD` as well as `GET`, because uptime monitors send `HEAD`. A workflow, [`uptime.yml`](../.github/workflows/uptime.yml), checks the live pages, the health endpoint both ways, MCP and the security headers on a schedule, and [`/status`](https://sherlog-jade.vercel.app/status) shows the live state at any time.
+- **Uptime.** Every page but `/docs`, and `/api/health`, answer `HEAD` as well as `GET`, because uptime monitors send `HEAD`. A workflow, [`uptime.yml`](../.github/workflows/uptime.yml), checks the live pages, the health endpoint both ways, MCP and the security headers on a schedule, and [`/status`](https://sherlog-jade.vercel.app/status) shows the live state at any time. Once a day a second workflow, [`canary.yml`](../.github/workflows/canary.yml), runs what a person runs: it investigates the sample outage and runs one real drill to its rollback, so a failed Claude key, spent credit or a broken sandbox alerts the repo before anyone meets it.
 - **API reference.** [`/reference`](https://sherlog-jade.vercel.app/reference) lists every route with its parameters and request body, built from the server's OpenAPI schema in the site's own accessible style; [`/openapi.json`](https://sherlog-jade.vercel.app/openapi.json) is the schema, and Swagger UI at [`/docs`](https://sherlog-jade.vercel.app/docs) lets developers try each route.
 - **Security headers.** Every response carries a content security policy with no `'unsafe-inline'` and no `'unsafe-eval'` (each page's own inline code is allowed by its SHA-256 hash), `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `X-Frame-Options: DENY`, a `Permissions-Policy` and `Cross-Origin-Opener-Policy`. A browser check loads eight pages, from the story page to the docs, with the policy enforced and expects no violation.
 - **Pinned CDN files.** Every CDN file is pinned to an exact version with Subresource Integrity, and the content security policy allows only those two package folders on the CDN.
@@ -36,7 +36,7 @@ The story page, the console and the status page were built to WCAG 2.2 AA.
 
 ## Tests
 
-1,888 pytest tests run in CI on every push and pull request, with no API key:
+1,897 pytest tests run in CI on every push and pull request, with no API key:
 
 | File | Tests | What it covers |
 |---|---:|---|
@@ -45,17 +45,17 @@ The story page, the console and the status page were built to WCAG 2.2 AA.
 | [`tests/test_site.py`](../tests/test_site.py) | 87 | The security headers and the policy's hashes, robots.txt, the sitemap, security.txt, the 404 page, the API reference, and the console's first paint |
 | [`tests/test_mcp_investigate.py`](../tests/test_mcp_investigate.py) | 66 | The MCP investigation: every look-up tool word for word what Sherlog's own agent sees, `check_answer`, and that no tool but the reveals leaks the culprit |
 | [`tests/test_mcp.py`](../tests/test_mcp.py) | 65 | The MCP connector's lifecycle, tools and errors, `llms.txt`, and that the README and `llms.txt` quote the real outages as `results.json` has them |
-| [`tests/test_guide.py`](../tests/test_guide.py) | 53 | The docs pages' renderer, their routes, and that every internal link and anchor resolves |
-| [`tests/test_api.py`](../tests/test_api.py) | 41 | Every route and every failure path of a live run, and the live-run limits shared through Redis |
+| [`tests/test_guide.py`](../tests/test_guide.py) | 54 | The docs pages' renderer, their routes, and that every internal link and anchor resolves |
+| [`tests/test_api.py`](../tests/test_api.py) | 44 | Every route and every failure path of a live run, and the live-run limits shared through Redis |
 | [`tests/test_topology.py`](../tests/test_topology.py) | 30 | Uploads with their own call graph, from the checks on `calls` to the agent, the routes and the converter |
 | [`tests/test_byo.py`](../tests/test_byo.py) | 26 | The upload format, triage and the converter |
 | [`tests/test_testbed.py`](../tests/test_testbed.py) | 22 | The real multi-process testbed's fault schedule, telemetry conversion, rollback decision and teardown |
 | [`tests/test_metrics.py`](../tests/test_metrics.py) | 20 | Uploads that bring their own metric names |
-| [`tests/test_chaoslab.py`](../tests/test_chaoslab.py) | 20 | The chaos lab and Moriarty's duels on a scripted sandbox: signed lab tokens, the four steps, the hidden plan, polling, the Slack switch |
+| [`tests/test_chaoslab.py`](../tests/test_chaoslab.py) | 23 | The chaos lab and Moriarty's duels on a scripted sandbox: signed lab tokens, the four steps, the hidden plan, polling, the Slack switch, and the harm rule given to the lab's incidents only |
 | [`tests/test_openmodel.py`](../tests/test_openmodel.py) | 16 | The adapter that runs the same agent loop on open-weights models |
 | [`tests/test_benchmark_adapter.py`](../tests/test_benchmark_adapter.py) | 9 | The converter of the public benchmark's cases |
 | [`tests/test_alerts.py`](../tests/test_alerts.py) | 7 | Alertmanager payloads, outage keys and the Slack message |
 | [`tests/test_connect.py`](../tests/test_connect.py), [`tests/test_notify.py`](../tests/test_notify.py), [`tests/test_history.py`](../tests/test_history.py) | 15 | The Prometheus connector, Slack and Redis, and the incident history and feedback page (on SQLite) |
-| [`tests/test_moriarty.py`](../tests/test_moriarty.py), [`tests/test_dejavu_score.py`](../tests/test_dejavu_score.py) | 5 | Moriarty's fairness rule and fallback, and the DejaVu scores recomputed from the committed records |
+| [`tests/test_moriarty.py`](../tests/test_moriarty.py), [`tests/test_dejavu_score.py`](../tests/test_dejavu_score.py), [`tests/test_canary.py`](../tests/test_canary.py) | 7 | Moriarty's fairness rule and fallback, the DejaVu scores recomputed from the committed records, and the daily canary's polling |
 
 [`tests/test_e2e.py`](../tests/test_e2e.py) adds 73 browser checks that run in CI against the app started on the runner with no API key: the content security policy on eight pages with no violation, layout shift under 0.1, axe-core on nine pages in both themes at laptop and phone size, and the main flows of the story page and the console, from a guess to a replay's verdict and **Skip to verdict**.
