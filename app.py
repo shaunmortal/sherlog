@@ -39,6 +39,7 @@ import byo
 import chaoslab
 import connect
 import demoprom
+import fixcheck
 import guide
 import moriarty
 import history
@@ -1077,6 +1078,37 @@ async def source_check(request: Request) -> dict:
     abnormal = [s for s in sim.zscore_ranking(incident) if investigate._sustained(incident, s)][:5]
     return {"services": list(incident.services), "alarm": incident.alarm is not None, "abnormal": abnormal,
             "demo": demo, "end": end}
+
+
+class FixRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    source: SourceSpec
+    end: float  # the moment of the incident that was investigated
+    rolled_back: str = Field(min_length=1, max_length=80)  # the service the team rolled back
+
+
+@app.post("/api/sources/verify-fix")
+async def verify_fix(request: Request) -> dict:
+    """After the team rolled back Sherlog's answer: has the outage stopped? A team's store is read twice, the
+    incident's window for its healthy baseline and the last ten minutes now, and every reading's last minute is
+    compared with that baseline. Sherlog's demo store has no "now" of its own, so its hour's outage is replayed with
+    the service rolled back, the proof the lab uses. No AI is involved."""
+    body = await _read_capped(request, FixRequest)
+    if _is_demo_store(body.source.url, request):
+        now = time.time()
+        if not now - SOURCE_LOOKBACK_SECONDS <= body.end <= now + SOURCE_CLOCK_SKEW_SECONDS:
+            raise HTTPException(422, "end must be within the last day.")
+        if body.rolled_back not in sim.SERVICES:
+            raise HTTPException(422, f"{body.rolled_back} is not a service of the demo shop.")
+        root, fault, seed = demoprom.scenario(body.end)
+        check = investigate.rollback_check(sim.simulate(root, fault, seed), body.rolled_back)
+        return {"cleared": check["proves"], "still_abnormal": check["still_abnormal"], "demo": True,
+                "method": "replay"}
+    before_doc, _, _ = await _store_document(request, SourceRequest(source=body.source, end=body.end))
+    after_doc, now, _ = await _store_document(request, SourceRequest(source=body.source))
+    still = fixcheck.still_abnormal(byo.to_incident(byo.IncidentDoc.model_validate(before_doc)),
+                                    byo.to_incident(byo.IncidentDoc.model_validate(after_doc)))
+    return {"cleared": not still, "still_abnormal": still, "demo": False, "method": "monitoring", "checked_at": now}
 
 
 @app.post("/api/jobs/investigate-source", status_code=202)

@@ -1,0 +1,27 @@
+"""Did the fix work? After a team rolls back Sherlog's answer, read the store again: each reading's last minute
+against the incident's own healthy baseline (its first BASELINE_TICKS, before anything broke). A reading still
+EVIDENCE_Z above that baseline means the outage goes on. For the simulator there is no "now" to read, so its
+proof is the replay the lab already uses: investigate.rollback_check."""
+from __future__ import annotations
+
+import statistics
+
+import investigate
+import sim
+
+RECENT_TICKS = 12  # the last minute of readings, at 5 s a tick
+
+
+def still_abnormal(before: sim.Incident, after: sim.Incident) -> list[str]:
+    """'service metric' for every reading whose last minute in `after` is still far above its healthy baseline in
+    `before`, the incident that was investigated. An empty list: everything is back to normal."""
+    out = []
+    for service in after.services:
+        for metric in after.measured.get(service, ()):
+            if (service, metric) not in before.stats:
+                continue
+            mean, std = before.stats[(service, metric)]
+            recent = after.series[service][metric][-RECENT_TICKS:]
+            if (statistics.fmean(recent) - mean) / std >= investigate.EVIDENCE_Z:
+                out.append(f"{service} {metric}")
+    return out
