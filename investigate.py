@@ -39,17 +39,26 @@ SERIES_POINTS_SHOWN = 12
 FAULT_TYPES = (*sim.FAULTS, "unknown")
 
 # how to tell the cause from its victims: in the agent's prompt, and in the MCP connector's investigate_outage prompt
-CAUSE_VS_VICTIMS = (
+RECORDED_CAUSE_VS_VICTIMS = (
     "A broken service makes everything that calls it look unhealthy too, so tell the cause apart from its victims: "
     "the cause is an unhealthy service whose problem is not explained by anything it calls. A caller's log line about "
     "a failed or slow RPC points at the callee, not at the caller. Some warnings are routine noise.")
+# added 3 Dec 2026, after outages with a decoy (a harmless CPU or memory jump on another service) fooled the agent;
+# every run recorded before then used the rule above alone
+HARM_NOT_SIZE = (
+    "Weigh the harm, not the size of a deviation: slowness and errors are what callers and users feel, and a service "
+    "whose CPU or memory jumped while its own latency and error rate stayed normal slows nobody down, so however large "
+    "the jump, it cannot be why other services are slow or failing. And when nothing is slow or failing but CPU or "
+    "memory moved on more than one service, a reading that keeps climbing (a leak, a log saying it is still growing) "
+    "is a fault getting worse, more likely the cause than one that jumped to a new level and then holds it.")
+CAUSE_VS_VICTIMS = f"{RECORDED_CAUSE_VS_VICTIMS} {HARM_NOT_SIZE}"
 
 
-def _system(system: str, users: str) -> str:
+def _system(system: str, users: str, rules: str = CAUSE_VS_VICTIMS) -> str:
     return f"""You are the on-call engineer for {system}. \
 An alarm just fired; find the service that caused it.
 
-{CAUSE_VS_VICTIMS}
+{rules}
 
 Your tools are read-only, and every result starts with a call id such as [c3]. Investigate as much as you need \
 (at most {MAX_TOOL_ROUNDS} rounds of tool calls), then call submit_ranking with up to {MAX_SUSPECTS} suspects, \
@@ -62,8 +71,10 @@ next step. And customer_update: 2 plain-language sentences for {users} about wha
 service names and no speculation."""
 
 
-# the shop's prompt, which every recorded run used
-SYSTEM = _system(f"an online shop built from {len(sim.SERVICES)} microservices", "shoppers")
+SHOP = (f"an online shop built from {len(sim.SERVICES)} microservices", "shoppers")
+SYSTEM = _system(*SHOP)  # the shop's prompt
+# the shop's prompt as every run recorded before 3 Dec 2026 used it (runs/bench*.jsonl, the console's replays)
+RECORDED_SYSTEM = _system(*SHOP, RECORDED_CAUSE_VS_VICTIMS)
 
 
 def system_prompt(inc: sim.Incident) -> str:
