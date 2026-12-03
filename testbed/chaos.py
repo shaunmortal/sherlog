@@ -27,6 +27,8 @@ from pathlib import Path
 from testbed.bed import Bed, Clock
 from testbed.system import SERVICES
 
+REAL_TICK_SECONDS = 5.0  # sim.TICK_SECONDS: the sandbox gets no app code, so a test holds the two equal
+
 FAULTS = ("latency", "errors", "cpu", "memory")  # sim.FAULTS; a test holds the two equal
 DECOY_KINDS = ("cpu", "memory")
 
@@ -60,7 +62,8 @@ def take_instruction(control: Path) -> dict | None:
 def record(bed: Bed, clock: Clock, args: argparse.Namespace) -> None:
     for k in range(args.ticks):
         if k == args.onset:
-            bed.control(args.service, fault=args.fault)
+            # the leak keeps pace with the sped-up clock (time runs TICK_SECONDS / tick_seconds times faster)
+            bed.control(args.service, fault=args.fault, speed=REAL_TICK_SECONDS / args.tick_seconds)
         if args.decoy and k == args.decoy_onset:
             bed.control(args.decoy, decoy=args.decoy_kind, level=args.decoy_level)
         clock.wait()

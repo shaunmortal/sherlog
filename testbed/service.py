@@ -46,6 +46,13 @@ STATS_LOG_EVERY_S = 60
 MEMORY_WARN_MB = 64           # the memory watchdog warns once the process has grown this much and is still growing
 IDLE_CONNECTION_S = 60
 MB = 2**20
+MAX_LEAK_SPEED = 20.0         # a sped-up lab may ask the leak to keep pace with its clock, never faster than this
+
+
+def leak_step_bytes(speed: float = 1.0) -> int:
+    """What the leak adds every LEAK_STEP_S: LEAK_MB_PER_TICK per 5 s at real speed. A lab that runs its clock
+    `speed` times faster asks for a leak that keeps pace, or it would barely grow inside the recorded window."""
+    return int(LEAK_MB_PER_TICK * MB * LEAK_STEP_S / LOG_EVERY_S * speed)
 # a bad deploy: real exceptions from real bugs
 BUGS = (lambda: {}["request_id"], lambda: [][0], lambda: int("n/a"))
 # the CPU decoy: a batch job in a child process, so it burns a core of its own and slows no request down; it
@@ -286,7 +293,8 @@ class Service:
                 for _ in range(CPU_FAULT_THREADS):
                     threading.Thread(target=self._spin, daemon=True).start()
             elif self.fault == "memory":
-                threading.Thread(target=self._grow_leak, daemon=True).start()
+                speed = min(max(float(body.get("speed", 1.0)), 1.0), MAX_LEAK_SPEED)
+                threading.Thread(target=self._grow_leak, args=(speed,), daemon=True).start()
         if body.get("decoy"):
             self._start_decoy(body["decoy"], float(body["level"]))
 
@@ -294,8 +302,8 @@ class Service:
         while self.fault == "cpu":
             sum(i * i for i in range(2000))
 
-    def _grow_leak(self) -> None:
-        step = int(LEAK_MB_PER_TICK * MB * LEAK_STEP_S / LOG_EVERY_S)
+    def _grow_leak(self, speed: float = 1.0) -> None:
+        step = leak_step_bytes(speed)
         while self.fault == "memory":
             if len(self.leak) * step < LEAK_CAP_MB * MB:
                 self.leak.append(os.urandom(step))  # random bytes: the OS cannot compress them away

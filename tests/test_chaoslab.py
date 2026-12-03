@@ -83,6 +83,16 @@ def _answering(service: str):
     return investigator
 
 
+def test_a_sped_up_labs_memory_leak_keeps_pace_with_its_clock():
+    from testbed import service
+    assert chaos.REAL_TICK_SECONDS == sim.TICK_SECONDS
+    speed = chaos.REAL_TICK_SECONDS / chaoslab.TICK_SECONDS  # 10x in the lab
+    assert abs(service.leak_step_bytes(speed) - 10 * service.leak_step_bytes()) <= 10  # whole bytes
+    # inside the lab's 30 ticks after the fault, the leak now grows to the cap's scale, not a few MB
+    grown_mb = service.leak_step_bytes(speed) / service.MB * (30 * chaoslab.TICK_SECONDS / service.LEAK_STEP_S)
+    assert grown_mb >= 150
+
+
 def test_the_sandbox_script_knows_the_simulators_faults():
     assert chaos.FAULTS == tuple(sim.FAULTS)
 
