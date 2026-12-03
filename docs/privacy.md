@@ -6,12 +6,19 @@ services in a temporary sandbox.
 
 ## Sherlog for Jira
 
+Your incident's telemetry never leaves Atlassian. An attached file, your monitoring and the sample outage are
+investigated inside Atlassian, by the app itself, on Atlassian-hosted Claude (Forge LLMs): Atlassian runs the model,
+and nothing about your incident reaches Sherlog's server or Anthropic directly. Only a drill talks to Sherlog's
+server, and it carries none of your data.
+
 | | What |
 |---|---|
 | **Reads** | The issue it runs on (its key and summary), the JSON files attached to it, and the Confluence spaces you can see, so you can pick one for a review |
-| **Sends to Sherlog** | For a drill: the service and the fault you pick, or nothing when Moriarty chooses. For an attached file: the telemetry in a `sherlog-incident/1` file, and only such files. With both: your site's cloud id, so each site gets its own usage limits. No issue text, comments, people or email addresses |
+| **Sends to Atlassian-hosted Claude** | The telemetry being investigated (an attached `sherlog-incident/1` file, the 10 minutes read from your monitoring, or the sample) and the read-only tool results the agent asks for. No issue text, comments, people or email addresses. The model runs inside Atlassian under its terms for Forge LLMs |
+| **Sends to Sherlog's server** | For a drill: the service and the fault you pick, or nothing when Moriarty chooses, and your site's cloud id for its usage limits. When Sherlog's demo store is connected: the moment to read, to fetch the demo's simulated readings and, after a rollback, to replay it. Nothing of your own telemetry |
 | **Keeps** | In your site's Forge app storage, hosted by Atlassian: one summary per issue of Sherlog's last run (the verdict, its proof, the drafts, and the evidence trail: each read-only call the agent made, with the first line of what it saw), the team's yes or no on the verdict, the links to its review page and to any rollback request filed, and whether the fix was verified; and a shorter summary of each of the issue's 5 runs before it (no drafts, no trail) |
-| **With your monitoring connected** | A Jira admin saves the store's URL and queries in your site's Forge app storage, and its token, if any, as a Forge secret; they are sent to Sherlog only when it reads the store for an investigation, and Sherlog keeps neither. Sherlog reads the 10 minutes around the incident (the 10 before now, or from 5 minutes before the start a responder picks), and for a fix check those 10 again and the last 10, and nothing else |
+| **With your monitoring connected** | A Jira admin saves the store's URL and queries in your site's Forge app storage, and its token, if any, as a Forge secret. The app reads the store from Atlassian's servers, only after the admin approves that address in Atlassian's own dialog (it can be removed any time in Atlassian Administration, Connected apps, Sherlog, Data management). It reads the 10 minutes around the incident (the 10 before now, or from 5 minutes before the start a responder picks), and for a fix check those 10 again and the last 10, and nothing else |
+| **Limits** | Each site may run 20 investigations an hour and 100 a day on Atlassian-hosted Claude, counted in its own app storage |
 | **Writes** | An internal comment on the issue, never shown to service-desk customers; and, only when you ask, a post-incident review page in the Confluence space you pick, linked from the issue |
 
 ## Sherlog's server (sherlog-jade.vercel.app)
