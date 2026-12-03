@@ -1102,7 +1102,9 @@ def chaos_judge(body: LabRequest, request: Request) -> dict:
     truth = _lab_truth(backend, claims)
     if truth is None:
         raise HTTPException(404, "No such run, or it has expired. Start a new one.")
-    saved = json.loads(backend.get(claims["lab"], "verdict.json") or "null") if _lab_to_slack() else None
+    # the owner's demo switch never forwards an integration's runs (a Jira site's drills are that site's business)
+    to_slack = _lab_to_slack() and _partner_site(request) is None
+    saved = json.loads(backend.get(claims["lab"], "verdict.json") or "null") if to_slack else None
     events = chaoslab.judge(backend, claims["lab"], truth["service"], truth["fault"], truth["decoy"])
     rollback = next((e for e in events if e["type"] == "real_rollback"), None)
     found = next((e for e in events if e["type"] == "truth"), None)

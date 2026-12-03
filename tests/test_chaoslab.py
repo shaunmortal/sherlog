@@ -345,3 +345,15 @@ def test_duels_are_scored_and_remembered_in_redis_for_moriartys_next_plan(monkey
     assert score == {"sherlog": 4, "moriarty": 3}
     past = app._past_duels()
     assert len(past) == moriarty.MAX_PAST and past[0]["sherlog_won"] is True  # newest first
+
+
+def test_an_integrations_lab_run_never_reaches_the_owners_slack(api, backend, monkeypatch):
+    import notify
+    monkeypatch.setenv("SHERLOG_LAB_TO_SLACK", "on")
+    monkeypatch.setenv("SHERLOG_SLACK_WEBHOOK_URL", "https://hooks.slack.com/services/T/B/x")
+    monkeypatch.setenv("SHERLOG_PARTNER_KEY", "partner-secret")
+    monkeypatch.setattr(notify, "post_slack", lambda message: pytest.fail("must not post"))
+    site = {"x-sherlog-key": "partner-secret", "x-sherlog-site": "a.atlassian.net"}
+    lab = api.post("/api/chaos", json={"service": CAUSE, "fault": "latency"}, headers=site).json()["lab"]
+    _stream(api.post("/api/chaos/investigate", json={"lab": lab}, headers=site))
+    assert api.post("/api/chaos/judge", json={"lab": lab}, headers=site).json()["events"][0]["proves"]
