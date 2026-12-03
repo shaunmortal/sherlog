@@ -1,0 +1,23 @@
+name: canary
+
+# once a day, the paths a person uses end to end: the sample outage investigated by Claude (fails when the API key or
+# its credit does) and one real drill in the lab, rolled back for real (fails when the sandbox does). A failed run
+# means a judge or a user would see the failure; the repo gets the alert. Standard library Python, no actions
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  end-to-end:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/canary.py
+          sparse-checkout-cone-mode: false
+      - name: Investigate the sample, then a real drill
+        run: python3 -I scripts/canary.py --site https://sherlog-jade.vercel.app
