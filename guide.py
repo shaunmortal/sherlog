@@ -60,6 +60,8 @@ DOCS = (
         "change."),
     Doc("quality", "docs/quality.md", "Accessibility, reliability and tests",
         "WCAG 2.2 AA and how it was measured, the reliability measures, and every test file."),
+    Doc("privacy", "docs/privacy.md", "Privacy and data handling",
+        "What Sherlog and the Sherlog for Jira app read, send, keep and write, and for how long."),
     Doc("how-it-was-built", "docs/how-it-was-built.md", "How it was built",
         "A dated log of the first two days."),
 )

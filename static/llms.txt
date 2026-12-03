@@ -33,6 +33,7 @@ Each page is the repository's markdown (docs/*.md, and the README's "How it work
 - [Open-weights models](https://sherlog-jade.vercel.app/guide/open-model): two open-weights models behind the same gate
 - [Reproducibility](https://sherlog-jade.vercel.app/guide/reproducibility): every recorded run re-run from its seed, and a mutation check
 - [Accessibility, reliability and tests](https://sherlog-jade.vercel.app/guide/quality): WCAG 2.2 AA and how it was measured, the reliability measures, and every test file
+- [Privacy and data handling](https://sherlog-jade.vercel.app/guide/privacy): what Sherlog and the Sherlog for Jira app read, send, keep and write
 - [How it was built](https://sherlog-jade.vercel.app/guide/how-it-was-built): a dated log of the first two days
 
 ## MCP connector
