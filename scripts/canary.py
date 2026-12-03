@@ -1,6 +1,6 @@
 """A daily end-to-end check of the paths a person actually uses, which the uptime check cannot see: a real
-investigation (it fails when the Claude API key or its credit fails) and a real drill in the lab (it fails when the
-sandbox fails). Standard library only; exits non-zero with the reason, so the workflow run fails and the repo alerts.
+investigation (it fails when the Claude API key or its credit fails), one read straight from the demo monitoring
+store (as a new Jira incident starts one), and a real drill in the lab (it fails when the sandbox fails). Standard library only; exits non-zero with the reason, so the workflow run fails and the repo alerts.
 
     python3 -I scripts/canary.py [--site https://sherlog-jade.vercel.app] [--skip-drill]
 
@@ -79,6 +79,21 @@ def check_sample(site: str) -> str:
     return f"sample: {verdict.get('answer') or 'handed over'}, first suspect {top}"
 
 
+def check_monitoring(site: str) -> str:
+    """An investigation straight from Sherlog's demo monitoring store, as a new Jira incident starts one. It checks
+    the path, not the answer: the agent's verdict against the demo's truth is printed, never a failure."""
+    started = call(site, "POST", "/api/jobs/investigate-source",
+                   {"source": {"url": f"{site}/demo/prometheus"}, "model": "auto"})
+    _, events = poll_until(lambda n: call(site, "GET", f"/api/jobs/events?{q(job=started['job'], start=n)}"), 0,
+                           lambda e: e.get("type") == "agent_end")
+    verdict = next((e for e in events if e.get("type") == "verdict"), None)
+    if verdict is None:
+        raise CanaryFailed("the monitoring investigation ended without a verdict")
+    top = (verdict.get("causes") or [{}])[0].get("service")
+    truth = call(site, "GET", f"/demo/prometheus/truth?{q(at=started['end'])}")
+    return f"monitoring: first suspect {top}, the demo broke {truth.get('root')} ({truth.get('fault')})"
+
+
 def check_drill(site: str) -> str:
     """One real drill: break a service in the lab, investigate, roll the answer back, and check the rollback."""
     lab = call(site, "POST", "/api/chaos", {**DRILL, "model": "auto"})["lab"]
@@ -107,7 +122,7 @@ def main() -> int:
     parser.add_argument("--skip-drill", action="store_true", help="only the sample investigation")
     args = parser.parse_args()
     failed = False
-    for check in [check_sample] + ([] if args.skip_drill else [check_drill]):
+    for check in [check_sample, check_monitoring] + ([] if args.skip_drill else [check_drill]):
         try:
             print(check(args.site.rstrip("/")), flush=True)
         except (CanaryFailed, OSError, KeyError, ValueError) as err:

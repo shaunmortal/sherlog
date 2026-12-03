@@ -55,6 +55,10 @@ from testbed.system import SERVICES as REAL_SERVICES
 STATIC = Path(__file__).parent / "static"
 LIVE_RUNS_PER_IP_PER_HOUR = 6
 LIVE_RUNS_PER_DAY = 200
+# a trusted integration's workspace (a Jira site: a team, or a judge trying every feature) gets more, from a pool of
+# its own, so visitors of the public site can never use up what the integrations need
+LIVE_RUNS_PER_SITE_PER_HOUR = 20
+LIVE_RUNS_PER_DAY_FOR_SITES = 600
 HOUR_SECONDS = 3600
 HEALTHY_SEED = 7
 # a model call that runs longer than this is stuck (recorded calls wrote at most about 1,600 output tokens): fail it,
@@ -229,20 +233,28 @@ def _client_ip(request: Request) -> str:
 LIVE_DAY_TTL = 2 * 24 * 3600
 
 
+def _limits(ip: str) -> tuple[int, int, str]:
+    """(runs per hour, runs per day, the daily pool's name) for a visitor, or for a trusted integration's site."""
+    if ip.startswith("site:"):
+        return LIVE_RUNS_PER_SITE_PER_HOUR, LIVE_RUNS_PER_DAY_FOR_SITES, "sites"
+    return LIVE_RUNS_PER_IP_PER_HOUR, LIVE_RUNS_PER_DAY, "public"
+
+
 def _take_shared_live_slot(ip: str, now: float) -> str | None:
     """The same limits, counted in Redis so every server instance shares them (the IP is hashed, never stored)."""
+    per_hour, per_day, pool = _limits(ip)
     visitor = hashlib.sha256(ip.encode()).hexdigest()[:16]
     hour_key = f"sherlog:live-ip:{visitor}:{int(now // HOUR_SECONDS)}"
     mine = notify.redis(["INCR", hour_key])
     if mine == 1:
         notify.redis(["EXPIRE", hour_key, HOUR_SECONDS])
-    if mine > LIVE_RUNS_PER_IP_PER_HOUR:
+    if mine > per_hour:
         return "You have used your live runs for this hour. Try a recorded outage meanwhile."
-    day_key = f"sherlog:live-day:{time.strftime('%Y-%m-%d', time.gmtime(now))}"
+    day_key = f"sherlog:live-day:{pool}:{time.strftime('%Y-%m-%d', time.gmtime(now))}"
     count = notify.redis(["INCR", day_key])
     if count == 1:
         notify.redis(["EXPIRE", day_key, LIVE_DAY_TTL])
-    if count > LIVE_RUNS_PER_DAY:
+    if count > per_day:
         return "Today's live runs are used up. Try a recorded outage meanwhile."
     return None
 
@@ -259,18 +271,22 @@ def _take_live_slot(ip: str) -> str | None:
     today = time.strftime("%Y-%m-%d", time.gmtime(now))
     with _lock:
         if _runs_today["day"] != today:
-            _runs_today.update(day=today, count=0)
+            _runs_today.update(day=today, count=0, sites=0)
             _runs_by_ip.clear()  # keeps the table to at most a day's worth of visitors
         recent = _runs_by_ip.get(ip, deque())
         while recent and now - recent[0] > HOUR_SECONDS:
             recent.popleft()
-        if len(recent) >= LIVE_RUNS_PER_IP_PER_HOUR:
+        per_hour, per_day, pool = _limits(ip)
+        if len(recent) >= per_hour:
             return "You have used your live runs for this hour. Try a recorded outage meanwhile."
-        if _runs_today["count"] >= LIVE_RUNS_PER_DAY:
+        if _runs_today.get(pool, 0) >= per_day if pool == "sites" else _runs_today["count"] >= per_day:
             return "Today's live runs are used up. Try a recorded outage meanwhile."
         recent.append(now)
         _runs_by_ip[ip] = recent  # only visitors who actually got a run are tracked
-        _runs_today["count"] += 1
+        if pool == "sites":
+            _runs_today[pool] = _runs_today.get(pool, 0) + 1
+        else:
+            _runs_today["count"] += 1
     return None
 
 
@@ -527,6 +543,7 @@ def health() -> dict:
         "live_runs_today": _live_runs_today(),
         "live_runs_per_day": LIVE_RUNS_PER_DAY,
         "live_runs_per_visitor_per_hour": LIVE_RUNS_PER_IP_PER_HOUR,
+        "live_runs_per_site_per_hour": LIVE_RUNS_PER_SITE_PER_HOUR,
         "server_time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "version": _version(),
     }

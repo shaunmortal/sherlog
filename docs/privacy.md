@@ -11,6 +11,7 @@ services in a temporary sandbox.
 | **Reads** | The issue it runs on (its key and summary), the JSON files attached to it, and the Confluence spaces you can see, so you can pick one for a review |
 | **Sends to Sherlog** | For a drill: the service and the fault you pick, or nothing when Moriarty chooses. For an attached file: the telemetry in a `sherlog-incident/1` file, and only such files. With both: your site's cloud id, so each site gets its own usage limits. No issue text, comments, people or email addresses |
 | **Keeps** | In your site's Forge app storage, hosted by Atlassian: one summary per issue of Sherlog's last run (the verdict, its proof, the drafts) and the link to its review page |
+| **With your monitoring connected** | A Jira admin saves the store's URL and queries in your site's Forge app storage, and its token, if any, as a Forge secret; they are sent to Sherlog only when it reads the store for an investigation, and Sherlog keeps neither. Sherlog reads the 10 minutes before the incident and nothing else |
 | **Writes** | An internal comment on the issue, never shown to service-desk customers; and, only when you ask, a post-incident review page in the Confluence space you pick, linked from the issue |
 
 ## Sherlog's server (sherlog-jade.vercel.app)
@@ -20,6 +21,9 @@ services in a temporary sandbox.
 - **Short-lived state.** An investigation's events are kept in Redis (Upstash) for at most 15 minutes, so the app can
   read them, and then expire. Live-run limits count runs per site, or per visitor under a hashed address that is never
   stored as it is; those counters expire within two days.
+- **Monitoring stores.** A store named by the Jira app is read only from a public `https` address (no private,
+  loopback or cloud-internal address), with no redirect followed, and only for a request carrying the app's partner
+  key. Its token is used for those queries and never stored; the telemetry read is investigated like an upload.
 - **Drills.** Each drill runs Sherlog's own eight demo services in a fresh Vercel Sandbox, which stops itself within
   about five minutes and holds nothing of yours.
 - **Logs.** The hosting platform logs request paths and errors, not request bodies.

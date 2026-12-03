@@ -135,6 +135,7 @@ def test_health_without_a_key_says_replays_only_and_names_the_deployed_commit(ap
         "live_runs_today": 0,
         "live_runs_per_day": app.LIVE_RUNS_PER_DAY,
         "live_runs_per_visitor_per_hour": app.LIVE_RUNS_PER_IP_PER_HOUR,
+        "live_runs_per_site_per_hour": app.LIVE_RUNS_PER_SITE_PER_HOUR,
         "server_time": health["server_time"],
         "version": "0123456",
     }
@@ -387,7 +388,7 @@ def test_a_job_needs_shared_state(api, fake_agent, monkeypatch):
 def test_a_trusted_integration_is_limited_per_workspace_not_per_shared_address(api, shared, monkeypatch):
     monkeypatch.setenv("SHERLOG_PARTNER_KEY", "partner-secret")
     site_a = {"x-sherlog-key": "partner-secret", "x-sherlog-site": "a.atlassian.net"}
-    for _ in range(app.LIVE_RUNS_PER_IP_PER_HOUR):
+    for _ in range(app.LIVE_RUNS_PER_SITE_PER_HOUR):
         assert api.post("/api/jobs/investigate", json={"incident": byo.sample()}, headers=site_a).status_code == 202
     assert api.post("/api/jobs/investigate", json={"incident": byo.sample()}, headers=site_a).status_code == 429
     site_b = {**site_a, "x-sherlog-site": "b.atlassian.net"}  # the same address, another workspace: its own limit
@@ -395,3 +396,12 @@ def test_a_trusted_integration_is_limited_per_workspace_not_per_shared_address(a
     wrong_key = {**site_b, "x-sherlog-key": "guess", "x-sherlog-site": "c.atlassian.net"}
     request = type("R", (), {"headers": wrong_key, "client": None})()
     assert app._client_ip(request) == "unknown"  # an untrusted claim falls back to the address
+
+
+def test_the_public_sites_daily_pool_running_out_never_stops_an_integrations_workspace(api, shared, monkeypatch):
+    monkeypatch.setenv("SHERLOG_PARTNER_KEY", "partner-secret")
+    today = time.strftime("%Y-%m-%d", time.gmtime())
+    shared.counts[f"sherlog:live-day:public:{today}"] = app.LIVE_RUNS_PER_DAY  # the public pool is used up
+    assert api.post("/api/jobs/investigate", json={"incident": byo.sample()}).status_code == 429
+    site = {"x-sherlog-key": "partner-secret", "x-sherlog-site": "judge.atlassian.net"}
+    assert api.post("/api/jobs/investigate", json={"incident": byo.sample()}, headers=site).status_code == 202
