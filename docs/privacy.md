@@ -23,7 +23,8 @@ services in a temporary sandbox.
   stored as it is; those counters expire within two days.
 - **Monitoring stores.** A store named by the Jira app is read only from a public `https` address (no private,
   loopback or cloud-internal address), with no redirect followed, and only for a request carrying the app's partner
-  key. Its token is used for those queries and never stored; the telemetry read is investigated like an upload.
+  key. Its token is used for those queries and never stored; the telemetry read is investigated like an upload. Checking
+  a fix reads the same store twice more (the incident's 10 minutes and the last 10) and keeps nothing.
 - **Drills.** Each drill runs Sherlog's own eight demo services in a fresh Vercel Sandbox, which stops itself within
   about five minutes and holds nothing of yours.
 - **Logs.** The hosting platform logs request paths and errors, not request bodies.

@@ -180,9 +180,36 @@ byte for byte, and pinned by a test.
 
 The uptime check sees pages and health only. A second workflow, [`canary.yml`](.github/workflows/canary.yml), runs
 once a day what a person runs: it investigates the sample outage (it fails when the Claude API key or its credit
-does) and runs one real drill in the lab to its rollback (it fails when the sandbox does). About a cent a day.
+does), investigates straight from the demo monitoring store and checks that rolling back the demo's own cause clears
+it, and runs one real drill in the lab to its rollback (it fails when the sandbox does). About a cent a day.
 
 ### 16. A sample outage to try
 
 `/static/samples/checkout-outage.json` is a recorded outage of the shop (checkout slow, the cause `cache`), so anyone
 can try an investigation without telemetry of their own; the Jira app investigates it in one click.
+
+### 17. Investigate straight from a team's monitoring
+
+`POST /api/jobs/investigate-source` reads the 10 minutes ending at a given moment from a Prometheus-compatible store
+and investigates them, as an upload is. `/demo/prometheus` is Sherlog's own demo store: a simulated shop with a
+different seeded outage each hour, answering `query_range` as Prometheus does, and `/demo/prometheus/truth` says what
+it broke, so an answer can be scored. A store a team names is read only by a trusted integration, from a public
+`https` address with no redirect followed ([`connect.py`](connect.py)); `POST /api/sources/check` tests one first.
+Per-site limits: 20 live runs an hour for each site, from a pool of 600 a day shared by all sites, apart from the
+public site's 6 an hour and 200 a day. The Jira app connects a store on its settings page and investigates every new
+incident from it.
+
+### 18. Verify the fix
+
+`POST /api/sources/verify-fix`: after a team rolls back Sherlog's answer, has the outage stopped? A team's store is
+read again and each reading's last minute is compared with the incident's own healthy baseline
+([`fixcheck.py`](fixcheck.py)). The demo store has no "now" of its own, so its hour's outage is replayed with the
+service rolled back, the proof the lab uses. No AI is involved. In the Jira app, "Verify the fix" posts the answer on
+the incident and on the rollback request.
+
+### 19. A store's own service names need no call graph
+
+A store whose services are not the shop's used to be refused unless it gave `calls`. Now every service it holds is
+read, each calling nothing, and the shop's graph is kept only when the store holds exactly the shop's services.
+Sherlog still finds the service that went wrong; without a call graph it cannot tell a cause from a service it slowed
+down, which `calls` adds.
