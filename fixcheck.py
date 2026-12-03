@@ -12,6 +12,12 @@ import sim
 RECENT_TICKS = 12  # the last minute of readings, at 5 s a tick
 
 
+def has_baseline(inc: sim.Incident) -> bool:
+    """Whether the incident's own last minute is abnormal against its first minutes. If not, the outage was already
+    in those minutes (or had ended), and they are no healthy baseline to judge a fix by."""
+    return bool(still_abnormal(inc, inc))
+
+
 def still_abnormal(before: sim.Incident, after: sim.Incident) -> list[str]:
     """'service metric' for every reading whose last minute in `after` is still far above its healthy baseline in
     `before`, the incident that was investigated. An empty list: everything is back to normal."""

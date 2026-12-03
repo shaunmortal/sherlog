@@ -35,6 +35,9 @@ def load_matrix(answer: dict, metric: str | None, service_label: str, rename: di
     for result in data.get("result", []):
         labels = result.get("metric", {})
         raw = labels.get(service_label)
+        if raw is None:
+            raise ValueError(f"series {labels} has no {service_label!r} label: aggregate by it, e.g. "
+                             f"sum by ({service_label}) (...)")
         service, name = rename.get(raw, raw), metric or labels.get(METRIC_LABEL)
         if services is not None and service not in services:
             fix = ("add it to --calls, rename it with --map OLD=NEW" if services != sim.SERVICES else

@@ -1106,8 +1106,12 @@ async def verify_fix(request: Request) -> dict:
                 "method": "replay"}
     before_doc, _, _ = await _store_document(request, SourceRequest(source=body.source, end=body.end))
     after_doc, now, _ = await _store_document(request, SourceRequest(source=body.source))
-    still = fixcheck.still_abnormal(byo.to_incident(byo.IncidentDoc.model_validate(before_doc)),
-                                    byo.to_incident(byo.IncidentDoc.model_validate(after_doc)))
+    before = byo.to_incident(byo.IncidentDoc.model_validate(before_doc))
+    if not fixcheck.has_baseline(before):
+        raise HTTPException(422, "The incident's 10 minutes show nothing abnormal at their end against their first 5, so "
+                                 "there is no healthy baseline to judge the fix by. Investigate again with the time the "
+                                 "incident started, then check the fix.")
+    still = fixcheck.still_abnormal(before, byo.to_incident(byo.IncidentDoc.model_validate(after_doc)))
     return {"cleared": not still, "still_abnormal": still, "demo": False, "method": "monitoring", "checked_at": now}
 
 

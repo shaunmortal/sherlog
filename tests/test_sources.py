@@ -150,3 +150,15 @@ def test_a_store_with_its_own_service_names_and_no_call_graph_is_read_as_indepen
     assert doc["calls"] == {"billing": [], "orders-api": [], "search": []}
     assert set(doc["series"]) == set(names)
     byo.to_incident(byo.IncidentDoc.model_validate(doc))  # accepted as an upload is
+
+
+def test_a_series_without_the_service_label_is_refused_with_a_reason_not_a_crash():
+    at = 1_765_000_000.0
+
+    def unlabelled(url):
+        answer = demoprom.fetch(url, at)
+        first, *rest = answer["data"]["result"]
+        return {**answer, "data": {**answer["data"], "result": [{**first, "metric": {}}, *rest]}}
+
+    with pytest.raises(ValueError, match="no 'service' label"):
+        connect.fetch_document(connect.Source(url=DEMO, queries=demoprom.QUERIES), at, fetch=unlabelled)

@@ -66,3 +66,10 @@ def test_a_teams_own_store_is_read_again_and_judged_against_the_incidents_health
     monkeypatch.setattr(connect, "safe_fetch", store(outage))  # the rollback changed nothing
     still = TestClient(app.app).post("/api/sources/verify-fix", json=body, headers=partner).json()
     assert still["cleared"] is False and still["still_abnormal"]
+
+
+def test_a_window_whose_first_minutes_were_already_broken_gives_no_baseline_to_judge_a_fix_by():
+    broken_from_the_start = sim.simulate("payment", "latency", 3, rolled_back=None)
+    healthy = sim.simulate(None, None, 7)
+    assert fixcheck.has_baseline(broken_from_the_start)
+    assert not fixcheck.has_baseline(healthy)  # nothing abnormal in its last minute: the outage was already in its first
