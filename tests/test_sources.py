@@ -133,3 +133,20 @@ def test_a_job_investigates_straight_from_the_demo_store(api, jobs):
     events = api.get("/api/jobs/events", params={"job": body["job"], "start": 0}).json()["events"]
     assert [e["type"] for e in events][-1] == "agent_end" and any(e["type"] == "verdict" for e in events)
     assert set(api.get(demoprom.PATH + "/truth", params={"at": body["end"]}).json()) == {"root", "fault"}
+
+
+def test_a_store_with_its_own_service_names_and_no_call_graph_is_read_as_independent_services():
+    at = 1_765_000_000.0
+    names = {"orders-api": "frontend", "billing": "payment", "search": "catalog"}
+
+    def own_names(url):
+        answer = demoprom.fetch(url, at)
+        mine = {v: k for k, v in names.items()}
+        kept = [{**r, "metric": {"service": mine[r["metric"]["service"]]}}
+                for r in answer["data"]["result"] if r["metric"]["service"] in mine]
+        return {**answer, "data": {**answer["data"], "result": kept}}
+
+    doc = connect.fetch_document(connect.Source(url=DEMO, queries=demoprom.QUERIES), at, fetch=own_names)
+    assert doc["calls"] == {"billing": [], "orders-api": [], "search": []}
+    assert set(doc["series"]) == set(names)
+    byo.to_incident(byo.IncidentDoc.model_validate(doc))  # accepted as an upload is

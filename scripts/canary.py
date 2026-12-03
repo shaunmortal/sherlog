@@ -1,6 +1,6 @@
 """A daily end-to-end check of the paths a person actually uses, which the uptime check cannot see: a real
 investigation (it fails when the Claude API key or its credit fails), one read straight from the demo monitoring
-store (as a new Jira incident starts one), and a real drill in the lab (it fails when the sandbox fails). Standard library only; exits non-zero with the reason, so the workflow run fails and the repo alerts.
+store (as a new Jira incident starts one) with its fix check, and a real drill in the lab (it fails when the sandbox fails). Standard library only; exits non-zero with the reason, so the workflow run fails and the repo alerts.
 
     python3 -I scripts/canary.py [--site https://sherlog-jade.vercel.app] [--skip-drill]
 
@@ -91,7 +91,13 @@ def check_monitoring(site: str) -> str:
         raise CanaryFailed("the monitoring investigation ended without a verdict")
     top = (verdict.get("causes") or [{}])[0].get("service")
     truth = call(site, "GET", f"/demo/prometheus/truth?{q(at=started['end'])}")
-    return f"monitoring: first suspect {top}, the demo broke {truth.get('root')} ({truth.get('fault')})"
+    # rolling back what the demo really broke must stop its outage, whatever the agent answered: no AI in this check
+    fix = call(site, "POST", "/api/sources/verify-fix",
+               {"source": {"url": f"{site}/demo/prometheus"}, "end": started["end"], "rolled_back": truth["root"]})
+    if not fix.get("cleared"):
+        raise CanaryFailed(f"the fix check says rolling back {truth['root']}, the demo's own cause, did not stop it")
+    return (f"monitoring: first suspect {top}, the demo broke {truth.get('root')} ({truth.get('fault')}); "
+            "the fix check clears it")
 
 
 def check_drill(site: str) -> str:

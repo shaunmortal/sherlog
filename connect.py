@@ -145,11 +145,18 @@ def safe_fetch(source: Source) -> Fetch:
 def fetch_document(source: Source, end: float, fetch: Fetch | None = None) -> dict:
     """The incident document for the 10 minutes ending at `end` (unix seconds), checked as an upload is."""
     get = fetch or http_fetch(source)
-    services = tuple(source.calls) if source.calls else sim.SERVICES
+    services = tuple(source.calls) if source.calls else None
     start = end - WINDOW_SECONDS
     series: dict = {}
     for metric in sim.METRICS:
         # a step of margin on each side, so resampling has a sample at both edges of the window
         answer = get(query_url(source, source.queries[metric], start - STEP_SECONDS, end + STEP_SECONDS))
         series = {**series, **promdoc.load_matrix(answer, metric, source.service_label, dict(source.rename), services)}
-    return promdoc.convert(series, end, dict(source.calls) if source.calls else None)
+    return promdoc.convert(series, end, dict(source.calls) if source.calls else _graph_for({s for s, _ in series}))
+
+
+def _graph_for(found: set[str]) -> dict[str, list[str]] | None:
+    """With no call graph given: the shop's when the store holds exactly the shop's services (the demo store, the
+    OpenTelemetry demo), else each service found, calling nothing. Then Sherlog still finds the service that is
+    abnormal, but cannot tell a cause from a service it slowed down; a team gives `calls` for that."""
+    return None if found == set(sim.SERVICES) else {s: [] for s in sorted(found)}

@@ -25,9 +25,9 @@ def _when(t: float) -> str:
 
 
 def load_matrix(answer: dict, metric: str | None, service_label: str, rename: dict[str, str],
-                services: tuple[str, ...] = sim.SERVICES) -> dict[tuple[str, str], Points]:
+                services: tuple[str, ...] | None = sim.SERVICES) -> dict[tuple[str, str], Points]:
     """(service, metric) -> its samples in time order, from one query_range answer. NaN and Inf samples are
-    dropped, so they become gaps."""
+    dropped, so they become gaps. `services` None takes every service the answer holds."""
     data = answer.get("data") or {}
     if answer.get("status") != "success" or data.get("resultType") != "matrix":
         raise ValueError('expected a successful query_range answer with resultType "matrix"')
@@ -36,7 +36,7 @@ def load_matrix(answer: dict, metric: str | None, service_label: str, rename: di
         labels = result.get("metric", {})
         raw = labels.get(service_label)
         service, name = rename.get(raw, raw), metric or labels.get(METRIC_LABEL)
-        if service not in services:
+        if services is not None and service not in services:
             fix = ("add it to --calls, rename it with --map OLD=NEW" if services != sim.SERVICES else
                    f"map it onto one of {', '.join(sim.SERVICES)} with --map OLD=NEW, give your own call graph "
                    "with --calls")
