@@ -34,9 +34,10 @@ import investigate  # noqa: E402
 import sim  # noqa: E402
 
 RUNS = ROOT / "runs" / "real-benchmark"
-SUITES = {"re2": RUNS, "re3": RUNS / "re3"}  # as report.SUITES
+SUITES = {"re2": RUNS, "re3": RUNS / "re3",  # as report.SUITES
+          "ops": ROOT / "runs" / "ops-lite", "fse": ROOT / "runs" / "rcabench-fse"}  # the OTel suites (study.py)
 NO_AI = {"zscore": sim.zscore_ranking, "robust": sim.robust_ranking, "graph": investigate.graph_ranking}
-LIVE = {"auto": investigate.AUTO, "opus": investigate.MODELS["opus"]}
+LIVE = {"auto": investigate.AUTO, "opus": investigate.MODELS["opus"], "haiku": investigate.MODELS["haiku"]}
 SEED = 2026  # the order of the recorded test runs: random.Random(2026).shuffle over split.json's test ids
 RETRIES = 2  # whole-case retries after an API failure the SDK's own retries did not absorb
 API_TIMEOUT_SECONDS, API_RETRIES = 300, 4
@@ -142,13 +143,16 @@ def main() -> None:
     parser.add_argument("--budget-usd", type=float, default=0.0, help="live methods: stop before this much spend")
     parser.add_argument("--reserve-usd", type=float, default=0.25, help="spend kept back per case in flight")
     parser.add_argument("--full-dir", type=Path, help="where the full event streams go (required for live)")
+    parser.add_argument("--variant", default="", help="a name for documents converted differently (an ablation or "
+                        "check): the records go to <method>-<variant>.jsonl")
     args = parser.parse_args()
 
     runs = SUITES[args.suite]
     split = json.loads((runs / "split.json").read_text())
     ids = args.cases or seeded(split[args.set], args.seed)
     assert set(ids) <= set(split[args.set]), "a case outside the chosen set"
-    out = runs / args.set / f"{args.method}.jsonl"
+    name = f"{args.method}-{args.variant}" if args.variant else args.method
+    out = runs / args.set / f"{name}.jsonl"
     out.parent.mkdir(parents=True, exist_ok=True)
     todo = [c for c in ids if c not in done_ids(out)][:args.limit]
 
@@ -163,7 +167,7 @@ def main() -> None:
     if args.full_dir is None or args.budget_usd <= 0:
         parser.error("live methods need --full-dir and --budget-usd")
     args.full_dir.mkdir(parents=True, exist_ok=True)
-    full = args.full_dir / f"{args.set}-{args.method}.jsonl"
+    full = args.full_dir / f"{args.set}-{name}.jsonl"
     client = Metered(anthropic.Anthropic(timeout=API_TIMEOUT_SECONDS, max_retries=API_RETRIES))
     lock, in_flight = threading.Lock(), [0]
     pending = list(todo)
@@ -195,7 +199,7 @@ def main() -> None:
         finished = sum(f.result() for f in as_completed([pool.submit(worker) for _ in range(args.workers)]))
     print(f"{finished} of {len(todo)} cases, metered ${client.usd:.4f}; {len(pending)} not started (budget)")
     with (runs / "spend.jsonl").open("a") as f:  # every live session's metered spend, failed calls included
-        f.write(json.dumps({"set": args.set, "method": args.method, "cases": finished, "usd": round(client.usd, 6),
+        f.write(json.dumps({"set": args.set, "method": name, "cases": finished, "usd": round(client.usd, 6),
                             "at": time.strftime("%Y-%m-%dT%H:%M:%S%z")}) + "\n")
 
 

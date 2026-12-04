@@ -59,9 +59,11 @@ def read_logs(case: Path, start: int) -> list[tuple[float, str, str]]:
     return list(zip(logs["timestamp"].astype(float), logs["container_name"].astype(str), logs["message"].astype(str)))
 
 
-def convert(case: Path) -> tuple[dict, dict]:
+def convert(case: Path, shift: int = 0, graph: bool = True) -> tuple[dict, dict]:
+    """`shift`: seconds to move the stated injection time by (a fault-time check: everything, the window and the
+    traced calls, follows the stated time). `graph=False` drops every call (an ablation: no call graph)."""
     task = json.loads((case / "task.json").read_text())
-    inject_time, dataset = int(task["inject_time"]), task["dataset"]
+    inject_time, dataset = int(task["inject_time"]) + shift, task["dataset"]
     start = adapter.window_start(inject_time)
     metrics = read_metrics(case)
     rows = metrics[(metrics["time"] >= start - sim.TICK_SECONDS) & (metrics["time"] < start + WINDOW_SECONDS)]
@@ -71,6 +73,8 @@ def convert(case: Path) -> tuple[dict, dict]:
     edges = read_edges(case, inject_time, adapter.ENTRY.get(adapter.system(dataset)))
     calls = adapter.merge(adapter.calls_from_edges(edges, services), adapter.datastore_calls(services),
                           adapter.hand_calls(dataset, services))
+    if not graph:
+        calls = {s: [] for s in calls}
     logs = adapter.log_lines(read_logs(case, start), services, start)
     doc = adapter.to_doc(series, calls, logs)
     inc = byo.to_incident(byo.IncidentDoc.model_validate(doc))  # the upload checks, unchanged
@@ -91,6 +95,8 @@ def main() -> None:
     parser.add_argument("tasks", type=Path)
     parser.add_argument("out", type=Path)
     parser.add_argument("--cases", nargs="*", help="only these case ids")
+    parser.add_argument("--shift-seconds", type=int, default=0, help="move the stated injection time (a check)")
+    parser.add_argument("--no-graph", action="store_true", help="leave every service calling nothing (an ablation)")
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     cases = sorted((args.tasks / "cases").iterdir())
@@ -101,7 +107,7 @@ def main() -> None:
             target = args.out / f"{case.name}.json"
             if target.exists():
                 continue
-            doc, stats = convert(case)
+            doc, stats = convert(case, args.shift_seconds, not args.no_graph)
             target.write_text(json.dumps(doc, separators=(",", ":")))
             log.write(json.dumps(stats) + "\n")
             log.flush()
