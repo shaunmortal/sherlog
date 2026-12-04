@@ -143,9 +143,21 @@ def main() -> None:
     parser.add_argument("--budget-usd", type=float, default=0.0, help="live methods: stop before this much spend")
     parser.add_argument("--reserve-usd", type=float, default=0.25, help="spend kept back per case in flight")
     parser.add_argument("--full-dir", type=Path, help="where the full event streams go (required for live)")
+    parser.add_argument("--resource-causes", action="store_true",
+                        help="the research variant of the call-graph rule (investigate.RESOURCE_CAUSES)")
+    parser.add_argument("--scale-floor", action="store_true", help="research variant: sim.SCALE_FLOOR")
+    parser.add_argument("--lookahead", type=int, help="research variant: ticks seen after the alarm "
+                        "(sim.LOOKAHEAD_TICKS, 4 in the product)")
+    parser.add_argument("--onset-guard", type=int, default=0, help="research variant: ticks before the stated "
+                        "fault time kept out of the baseline (sim.ONSET_GUARD, 0 in the product)")
     parser.add_argument("--variant", default="", help="a name for documents converted differently (an ablation or "
                         "check): the records go to <method>-<variant>.jsonl")
     args = parser.parse_args()
+    investigate.RESOURCE_CAUSES = args.resource_causes
+    sim.SCALE_FLOOR = args.scale_floor
+    sim.ONSET_GUARD = args.onset_guard
+    if args.lookahead is not None:
+        sim.LOOKAHEAD_TICKS = args.lookahead
 
     runs = SUITES[args.suite]
     split = json.loads((runs / "split.json").read_text())

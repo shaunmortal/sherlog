@@ -125,17 +125,27 @@ def main() -> None:
     parser.add_argument("--budget-usd", type=float, required=True)
     parser.add_argument("--reserve-usd", type=float, default=0.25)
     parser.add_argument("--full-dir", type=Path, required=True)
+    parser.add_argument("--cases", nargs="*", help="only these case ids (in this order)")
+    parser.add_argument("--lookahead", type=int, help="ticks shown after the alarm (sim.LOOKAHEAD_TICKS, 4 as Sherlog)")
+    parser.add_argument("--scale-floor", action="store_true", help="the alarm as Sherlog's sim.SCALE_FLOOR variant")
+    parser.add_argument("--variant", default="", help="records go to general-<model>-<variant>.jsonl")
     args = parser.parse_args()
+    sim.SCALE_FLOOR = args.scale_floor
+    if args.lookahead is not None:
+        sim.LOOKAHEAD_TICKS = args.lookahead
+    name = f"general-{args.model}-{args.variant}" if args.variant else f"general-{args.model}"
 
     import anthropic
     model = investigate.MODELS[args.model]
     runs = runner.SUITES[args.suite]
     split = json.loads((runs / "split.json").read_text())
-    out = runs / args.set / f"general-{args.model}.jsonl"
+    out = runs / args.set / f"{name}.jsonl"
     out.parent.mkdir(parents=True, exist_ok=True)
     args.full_dir.mkdir(parents=True, exist_ok=True)
-    full = args.full_dir / f"{args.set}-general-{args.model}.jsonl"
-    todo = [c for c in runner.seeded(split[args.set], args.seed) if c not in runner.done_ids(out)][:args.limit]
+    full = args.full_dir / f"{args.set}-{name}.jsonl"
+    ids = args.cases or runner.seeded(split[args.set], args.seed)
+    assert set(ids) <= set(split[args.set]), "a case outside the chosen set"
+    todo = [c for c in ids if c not in runner.done_ids(out)][:args.limit]
     api = anthropic.Anthropic(timeout=runner.API_TIMEOUT_SECONDS, max_retries=runner.API_RETRIES)
     meter = runner.Metered(api)
     lock, in_flight, pending = threading.Lock(), [0], list(todo)
@@ -166,7 +176,7 @@ def main() -> None:
         finished = sum(f.result() for f in as_completed([pool.submit(worker) for _ in range(args.workers)]))
     print(f"{finished} of {len(todo)} cases, metered ${meter.usd:.4f}; {len(pending)} not started (budget)")
     with (runs / "spend.jsonl").open("a") as f:
-        f.write(json.dumps({"set": args.set, "method": f"general-{args.model}", "cases": finished,
+        f.write(json.dumps({"set": args.set, "method": name, "cases": finished,
                             "usd": round(meter.usd, 6), "at": time.strftime("%Y-%m-%dT%H:%M:%S%z")}) + "\n")
 
 

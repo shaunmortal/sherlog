@@ -19,6 +19,8 @@ import json
 import shutil
 import sys
 import tarfile
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -29,6 +31,7 @@ import otel_convert  # noqa: E402
 KEPT = {"env.json", "injection.json",
         *(f"{w}_{k}.parquet" for w in ("normal", "abnormal") for k in ("metrics", "traces", "logs"))}
 BUFFER = 32 << 20  # bytes per range request
+REFRESHES = 5  # fresh links fetched for one read before it fails
 
 
 class Hashed(fetch.RemoteFile):
@@ -36,10 +39,19 @@ class Hashed(fetch.RemoteFile):
 
     def __init__(self, url: str):
         super().__init__(url)
+        self.origin = url
         self.md5 = hashlib.md5()  # noqa: S324  (a published checksum to compare with, not security)
 
     def read(self, n: int = -1) -> bytes:
-        data = super().read(n)
+        for attempt in range(REFRESHES + 1):
+            try:
+                data = super().read(n)
+                break
+            except urllib.error.HTTPError as e:  # a mirror's signed link expires during a long read
+                if e.code not in (401, 403, 410) or attempt == REFRESHES:
+                    raise
+                with urllib.request.urlopen(urllib.request.Request(self.origin, method="HEAD"), timeout=60) as r:
+                    self.url = r.url
         self.md5.update(data)
         return data
 

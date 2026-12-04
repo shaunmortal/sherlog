@@ -81,6 +81,13 @@ STD_FLOOR = {"latency_ms": 2.0, "error_rate": 0.01, "cpu_pct": 1.5, "memory_mb":
 # is not an alarm, whatever its unit; one that is flat at zero gets a tiny floor so a z-score is still defined
 GENERIC_FLOOR_SHARE = 0.01
 GENERIC_FLOOR_MIN = 1e-6
+# A research variant, off in the product (scripts/benchmark/run.py --scale-floor): an upload's own metric also
+# gets 1% of its typical level across the incident's services as a floor (Incident._typical_levels)
+SCALE_FLOOR = False
+# A research variant, off in the product (run.py --onset-guard N): the last N ticks before the stated fault time are
+# kept out of the baseline, so a fault time stated late does not hide the fault in "normal". The alarm is still
+# sought from the stated time: sought earlier, noise in a real system's quiet minutes raises it before the fault
+ONSET_GUARD = 0
 LIMITS = {"latency_ms": (0.1, None), "error_rate": (0.0, 1.0), "cpu_pct": (0.0, 100.0), "memory_mb": (1.0, None)}
 DECIMALS = {"latency_ms": 1, "error_rate": 4, "cpu_pct": 1, "memory_mb": 0}
 
@@ -151,16 +158,33 @@ class Incident:
         """service -> the metrics it reports, in the order of `metrics`."""
         return {s: tuple(m for m in self.metrics if m in self.series[s]) for s in self.services}
 
+    @property
+    def baseline_end(self) -> int:
+        """Ticks before this are the healthy baseline (the alarm is still sought from the stated fault time)."""
+        return BASELINE_TICKS - ONSET_GUARD
+
     @cached_property
     def stats(self) -> dict[tuple[str, str], tuple[float, float]]:
         """(service, metric) -> (mean, std) over the healthy baseline."""
         out = {}
+        typical = self._typical_levels() if SCALE_FLOOR else {}
         for s in self.services:
             for m in self.measured[s]:
-                base = self.series[s][m][:BASELINE_TICKS]
+                base = self.series[s][m][:self.baseline_end]
                 mean = statistics.fmean(base)
-                out[(s, m)] = (mean, max(statistics.pstdev(base), std_floor(m, mean)))
+                floor = max(std_floor(m, mean), GENERIC_FLOOR_SHARE * typical.get(m, 0.0))
+                out[(s, m)] = (mean, max(statistics.pstdev(base), floor))
         return out
+
+    def _typical_levels(self) -> dict[str, float]:
+        """metric -> the median, across the services that report it, of its normal level: a research variant's
+        floor (SCALE_FLOOR) so a series idle at zero cannot outrank every busy one with a tiny change."""
+        levels: dict[str, list[float]] = {}
+        for s in self.services:
+            for m in self.measured[s]:
+                if m not in STD_FLOOR:
+                    levels.setdefault(m, []).append(abs(statistics.fmean(self.series[s][m][:self.baseline_end])))
+        return {m: statistics.median(v) for m, v in levels.items()}
 
     def z(self, service: str, metric: str, tick: int) -> float:
         mean, std = self.stats[(service, metric)]
@@ -210,7 +234,7 @@ def robust_ranking(inc: Incident) -> list[str]:
     def score(service: str) -> float:
         best = float("-inf")
         for m in inc.measured[service]:
-            base = inc.series[service][m][:BASELINE_TICKS]
+            base = inc.series[service][m][:inc.baseline_end]
             centre = statistics.median(base)
             spread = max(MAD_TO_STD * statistics.median(abs(v - centre) for v in base), std_floor(m, centre))
             best = max(best, (statistics.median(inc.series[service][m][start:inc.now + 1]) - centre) / spread)

@@ -2,7 +2,7 @@
 Avg@5, a Wilson interval, cost, what the agent let through without a human, and exact McNemar tests against the
 auto route, paired case by case. No API calls, standard library only.
 
-    python scripts/benchmark/study.py re2|re3|ops|fse [--set test]
+    python scripts/benchmark/study.py re2|re3|ops|fse [--set test] [--reference auto-la12sf]
 
 RCAEval suites score one root-cause service per case, folded as the benchmark's evaluator folds names (report.py).
 The OTel suites (OPS-Lite, the RCABench FSE'26 benchmark) can name several root-cause services: a hit on any of them
@@ -75,7 +75,7 @@ def paired(a: dict, b: dict, truth: dict, folded: bool) -> dict:
             "mcnemar_p": mcnemar_p(first, second)}
 
 
-def build(suite: str, subset: str) -> dict:
+def build(suite: str, subset: str, reference: str = REFERENCE) -> dict:
     runs = RUNS[suite]
     split = json.loads((runs / "split.json").read_text())
     cases = set(split[subset])
@@ -87,19 +87,22 @@ def build(suite: str, subset: str) -> dict:
         recs["auto-submitted"] = {c: {**r, "ranks": r["submitted"]} for c, r in recs["auto"].items()}
     out = {"suite": suite, "set": subset, "cases": len(cases),
            "methods": {m: summary(r, truth, folded) for m, r in recs.items()}}
-    if REFERENCE in recs:
-        out["paired_vs_auto"] = {m: paired(recs[REFERENCE], r, truth, folded)
-                                 for m, r in recs.items() if m != REFERENCE}
+    if reference in recs:
+        out["reference"] = reference
+        out["paired_vs_auto"] = {m: paired(recs[reference], r, truth, folded)
+                                 for m, r in recs.items() if m != reference}
     return out
 
 
 def main() -> None:
     suite = sys.argv[1]
     subset = sys.argv[sys.argv.index("--set") + 1] if "--set" in sys.argv else "test"
-    out = build(suite, subset)
-    (RUNS[suite] / f"study-{subset}.json").write_text(json.dumps(out, indent=1) + "\n")
+    reference = sys.argv[sys.argv.index("--reference") + 1] if "--reference" in sys.argv else REFERENCE
+    out = build(suite, subset, reference)
+    tail = "" if reference == REFERENCE else f"-vs-{reference}"
+    (RUNS[suite] / f"study-{subset}{tail}.json").write_text(json.dumps(out, indent=1) + "\n")
     print(f"{suite} {subset}: {out['cases']} cases")
-    print(f"{'method':32} {'n':>4} {'AC@1':>6} {'CI':>13} {'AC@3':>6} {'Avg@5':>6} {'$total':>8} {'vs auto':>16}")
+    print(f"{'method':32} {'n':>4} {'AC@1':>6} {'CI':>13} {'AC@3':>6} {'Avg@5':>6} {'$total':>8} {'vs ' + reference:>16}")
     for m, s in sorted(out["methods"].items(), key=lambda kv: -kv[1].get("AC@1", 0)):
         if not s["n"]:
             continue

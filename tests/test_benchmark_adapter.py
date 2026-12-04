@@ -131,3 +131,17 @@ def test_the_re3_split_is_a_tenth_of_the_cases_and_covers_every_fault_type():
     assert all(a["repetition"] == 1 for a in dev) and not set(out["dev"]) & set(out["test"])
     # both suites record the same three systems, so they share its hand-written calls
     assert adapter.hand_calls("re3-ss", ("front-end", "carts")) == adapter.hand_calls("re2-ss", ("front-end", "carts"))
+
+
+def test_an_onset_guard_finds_a_fault_that_began_before_the_stated_time(monkeypatch):
+    began = sim.BASELINE_TICKS - 12  # the stated fault time is a minute late
+    steady = tuple(10 + 0.1 * (t % 2) for t in range(sim.WINDOW_TICKS))
+    broken = tuple(v + 5 * (t >= began) for t, v in enumerate(steady))
+
+    def incident():
+        return sim.Incident(None, None, 0, began, {"a": {"q": broken}, "b": {"q": steady}}, (),
+                            calls={"a": (), "b": ()}, metrics=("q",))
+
+    assert incident().alarm is None  # the fault is inside "normal", so nothing looks wrong
+    monkeypatch.setattr(sim, "ONSET_GUARD", 24)
+    assert incident().alarm == sim.BASELINE_TICKS  # already abnormal when the stated time comes
