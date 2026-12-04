@@ -6,3 +6,5 @@ starlette==1.10.0
 uvicorn==0.54.0
 vercel==0.13.3
 psycopg[binary]==3.3.9
+# fastapi 0.162.7 telemetry calls get_logger() in a way opentelemetry-api 1.46.0 no longer accepts
+opentelemetry-api==1.45.2
