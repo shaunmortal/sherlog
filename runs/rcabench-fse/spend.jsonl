@@ -1,0 +1,7 @@
+{"set": "dev", "method": "haiku", "cases": 103, "usd": 0.588862, "at": "2026-12-04T15:13:15+0530"}
+{"set": "dev", "method": "haiku-sf", "cases": 103, "usd": 0.594411, "at": "2026-12-04T15:13:25+0530"}
+{"set": "dev", "method": "haiku-la12sf", "cases": 103, "usd": 0.61106, "at": "2026-12-04T15:14:09+0530"}
+{"set": "test", "method": "auto-la12sf", "cases": 140, "usd": 12.885905, "at": "2026-12-04T15:40:11+0530"}
+{"set": "test", "method": "auto", "cases": 152, "usd": 12.928549, "at": "2026-12-04T15:40:46+0530"}
+{"set": "test", "method": "general-haiku", "cases": 109, "usd": 3.85504, "at": "2026-12-04T16:18:38+0530"}
+{"set": "test", "method": "general-haiku-la12sf", "cases": 109, "usd": 3.909645, "at": "2026-12-04T17:13:23+0530"}

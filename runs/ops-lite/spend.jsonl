@@ -1,0 +1,5 @@
+{"set": "dev", "method": "auto", "cases": 16, "usd": 1.039673, "at": "2026-12-04T11:07:24+0530"}
+{"set": "dev", "method": "general-haiku", "cases": 4, "usd": 0.070973, "at": "2026-12-04T11:09:42+0530"}
+{"set": "test", "method": "auto", "cases": 261, "usd": 15.764114, "at": "2026-12-04T11:38:09+0530"}
+{"set": "test", "method": "general-haiku", "cases": 224, "usd": 4.770214, "at": "2026-12-04T12:10:04+0530"}
+{"set": "test", "method": "haiku", "cases": 410, "usd": 1.753149, "at": "2026-12-04T12:33:51+0530"}

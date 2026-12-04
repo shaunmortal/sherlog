@@ -1,0 +1,253 @@
+{
+ "suite": "re2",
+ "set": "dev",
+ "cases": 18,
+ "methods": {
+  "auto": {
+   "n": 18,
+   "AC@1": 0.9444,
+   "AC@3": 1.0,
+   "AC@5": 1.0,
+   "Avg@5": 0.9778,
+   "AC@1_ci95": [
+    0.742,
+    0.99
+   ],
+   "cost_usd_total": 0.6459,
+   "cost_usd_median": 0.002485,
+   "answered": 15,
+   "wrong_when_answered": 0,
+   "right_when_answered": 1.0,
+   "wrong_if_first_suspect_always_shipped": 1
+  },
+  "graph-rc": {
+   "n": 18,
+   "AC@1": 0.7222,
+   "AC@3": 0.8889,
+   "AC@5": 0.9444,
+   "Avg@5": 0.8778,
+   "AC@1_ci95": [
+    0.491,
+    0.875
+   ]
+  },
+  "graph": {
+   "n": 18,
+   "AC@1": 0.7222,
+   "AC@3": 0.8889,
+   "AC@5": 0.9444,
+   "Avg@5": 0.8778,
+   "AC@1_ci95": [
+    0.491,
+    0.875
+   ]
+  },
+  "robust": {
+   "n": 18,
+   "AC@1": 0.6111,
+   "AC@3": 0.8889,
+   "AC@5": 0.9444,
+   "Avg@5": 0.8333,
+   "AC@1_ci95": [
+    0.386,
+    0.797
+   ]
+  },
+  "zscore": {
+   "n": 18,
+   "AC@1": 0.7222,
+   "AC@3": 0.8889,
+   "AC@5": 0.9444,
+   "Avg@5": 0.8667,
+   "AC@1_ci95": [
+    0.491,
+    0.875
+   ]
+  },
+  "baro": {
+   "n": 18,
+   "AC@1": 0.3333,
+   "AC@3": 0.8889,
+   "AC@5": 1.0,
+   "Avg@5": 0.8111,
+   "AC@1_ci95": [
+    0.163,
+    0.563
+   ]
+  },
+  "circa": {
+   "n": 12,
+   "AC@1": 0.75,
+   "AC@3": 0.9167,
+   "AC@5": 0.9167,
+   "Avg@5": 0.85,
+   "AC@1_ci95": [
+    0.468,
+    0.911
+   ]
+  },
+  "e_diagnosis": {
+   "n": 18,
+   "AC@1": 0.0556,
+   "AC@3": 0.1667,
+   "AC@5": 0.1667,
+   "Avg@5": 0.1333,
+   "AC@1_ci95": [
+    0.01,
+    0.258
+   ]
+  },
+  "mmbaro": {
+   "n": 18,
+   "AC@1": 0.3333,
+   "AC@3": 0.9444,
+   "AC@5": 1.0,
+   "Avg@5": 0.8111,
+   "AC@1_ci95": [
+    0.163,
+    0.563
+   ]
+  },
+  "mmnsigma": {
+   "n": 18,
+   "AC@1": 0.7222,
+   "AC@3": 0.8889,
+   "AC@5": 0.9444,
+   "Avg@5": 0.8556,
+   "AC@1_ci95": [
+    0.491,
+    0.875
+   ]
+  },
+  "nsigma-len10": {
+   "n": 18,
+   "AC@1": 0.7778,
+   "AC@3": 0.8889,
+   "AC@5": 0.9444,
+   "Avg@5": 0.8667,
+   "AC@1_ci95": [
+    0.548,
+    0.91
+   ]
+  },
+  "nsigma-len2": {
+   "n": 18,
+   "AC@1": 0.8333,
+   "AC@3": 0.9444,
+   "AC@5": 0.9444,
+   "Avg@5": 0.9222,
+   "AC@1_ci95": [
+    0.608,
+    0.942
+   ]
+  },
+  "nsigma": {
+   "n": 18,
+   "AC@1": 0.7778,
+   "AC@3": 0.8889,
+   "AC@5": 0.9444,
+   "Avg@5": 0.8667,
+   "AC@1_ci95": [
+    0.548,
+    0.91
+   ]
+  },
+  "auto-submitted": {
+   "n": 18,
+   "AC@1": 0.9444,
+   "AC@3": 1.0,
+   "AC@5": 1.0,
+   "Avg@5": 0.9778,
+   "AC@1_ci95": [
+    0.742,
+    0.99
+   ],
+   "cost_usd_total": 0.6459,
+   "cost_usd_median": 0.002485,
+   "answered": 15,
+   "wrong_when_answered": 0,
+   "right_when_answered": 1.0,
+   "wrong_if_first_suspect_always_shipped": 1
+  }
+ },
+ "paired_vs_auto": {
+  "graph-rc": {
+   "n": 18,
+   "only_first_right": 4,
+   "only_second_right": 0,
+   "mcnemar_p": 0.125
+  },
+  "graph": {
+   "n": 18,
+   "only_first_right": 4,
+   "only_second_right": 0,
+   "mcnemar_p": 0.125
+  },
+  "robust": {
+   "n": 18,
+   "only_first_right": 6,
+   "only_second_right": 0,
+   "mcnemar_p": 0.03125
+  },
+  "zscore": {
+   "n": 18,
+   "only_first_right": 4,
+   "only_second_right": 0,
+   "mcnemar_p": 0.125
+  },
+  "baro": {
+   "n": 18,
+   "only_first_right": 12,
+   "only_second_right": 1,
+   "mcnemar_p": 0.00341796875
+  },
+  "circa": {
+   "n": 12,
+   "only_first_right": 3,
+   "only_second_right": 0,
+   "mcnemar_p": 0.25
+  },
+  "e_diagnosis": {
+   "n": 18,
+   "only_first_right": 16,
+   "only_second_right": 0,
+   "mcnemar_p": 3.0517578125e-05
+  },
+  "mmbaro": {
+   "n": 18,
+   "only_first_right": 12,
+   "only_second_right": 1,
+   "mcnemar_p": 0.00341796875
+  },
+  "mmnsigma": {
+   "n": 18,
+   "only_first_right": 5,
+   "only_second_right": 1,
+   "mcnemar_p": 0.21875
+  },
+  "nsigma-len10": {
+   "n": 18,
+   "only_first_right": 4,
+   "only_second_right": 1,
+   "mcnemar_p": 0.375
+  },
+  "nsigma-len2": {
+   "n": 18,
+   "only_first_right": 3,
+   "only_second_right": 1,
+   "mcnemar_p": 0.625
+  },
+  "nsigma": {
+   "n": 18,
+   "only_first_right": 4,
+   "only_second_right": 1,
+   "mcnemar_p": 0.375
+  },
+  "auto-submitted": {
+   "n": 18,
+   "only_first_right": 0,
+   "only_second_right": 0,
+   "mcnemar_p": 1.0
+  }
+ }
+}

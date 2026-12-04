@@ -1,0 +1,153 @@
+{
+ "suite": "ops",
+ "set": "dev",
+ "cases": 16,
+ "methods": {
+  "auto": {
+   "n": 16,
+   "AC@1": 0.875,
+   "AC@3": 0.875,
+   "AC@5": 0.875,
+   "Avg@5": 0.875,
+   "AC@1_ci95": [
+    0.64,
+    0.965
+   ],
+   "cost_usd_total": 1.0397,
+   "cost_usd_median": 0.070444,
+   "answered": 10,
+   "wrong_when_answered": 2,
+   "right_when_answered": 0.8,
+   "wrong_if_first_suspect_always_shipped": 2
+  },
+  "baro-doc": {
+   "n": 16,
+   "AC@1": 0.5625,
+   "AC@3": 0.75,
+   "AC@5": 0.75,
+   "Avg@5": 0.6875,
+   "AC@1_ci95": [
+    0.332,
+    0.769
+   ]
+  },
+  "general-haiku": {
+   "n": 4,
+   "AC@1": 1.0,
+   "AC@3": 1.0,
+   "AC@5": 1.0,
+   "Avg@5": 1.0,
+   "AC@1_ci95": [
+    0.51,
+    1.0
+   ],
+   "cost_usd_total": 0.071,
+   "cost_usd_median": 0.018243
+  },
+  "graph-rc": {
+   "n": 16,
+   "AC@1": 0.8125,
+   "AC@3": 0.875,
+   "AC@5": 0.875,
+   "Avg@5": 0.85,
+   "AC@1_ci95": [
+    0.57,
+    0.934
+   ]
+  },
+  "graph": {
+   "n": 16,
+   "AC@1": 0.8125,
+   "AC@3": 0.875,
+   "AC@5": 0.875,
+   "Avg@5": 0.8625,
+   "AC@1_ci95": [
+    0.57,
+    0.934
+   ]
+  },
+  "nsigma-doc": {
+   "n": 16,
+   "AC@1": 0.625,
+   "AC@3": 0.75,
+   "AC@5": 0.75,
+   "Avg@5": 0.7125,
+   "AC@1_ci95": [
+    0.386,
+    0.815
+   ]
+  },
+  "zscore": {
+   "n": 16,
+   "AC@1": 0.875,
+   "AC@3": 0.875,
+   "AC@5": 0.875,
+   "Avg@5": 0.875,
+   "AC@1_ci95": [
+    0.64,
+    0.965
+   ]
+  },
+  "auto-submitted": {
+   "n": 16,
+   "AC@1": 0.875,
+   "AC@3": 0.875,
+   "AC@5": 0.875,
+   "Avg@5": 0.875,
+   "AC@1_ci95": [
+    0.64,
+    0.965
+   ],
+   "cost_usd_total": 1.0397,
+   "cost_usd_median": 0.070444,
+   "answered": 10,
+   "wrong_when_answered": 2,
+   "right_when_answered": 0.8,
+   "wrong_if_first_suspect_always_shipped": 2
+  }
+ },
+ "paired_vs_auto": {
+  "baro-doc": {
+   "n": 16,
+   "only_first_right": 5,
+   "only_second_right": 0,
+   "mcnemar_p": 0.0625
+  },
+  "general-haiku": {
+   "n": 4,
+   "only_first_right": 0,
+   "only_second_right": 0,
+   "mcnemar_p": 1.0
+  },
+  "graph-rc": {
+   "n": 16,
+   "only_first_right": 1,
+   "only_second_right": 0,
+   "mcnemar_p": 1.0
+  },
+  "graph": {
+   "n": 16,
+   "only_first_right": 1,
+   "only_second_right": 0,
+   "mcnemar_p": 1.0
+  },
+  "nsigma-doc": {
+   "n": 16,
+   "only_first_right": 5,
+   "only_second_right": 1,
+   "mcnemar_p": 0.21875
+  },
+  "zscore": {
+   "n": 16,
+   "only_first_right": 0,
+   "only_second_right": 0,
+   "mcnemar_p": 1.0
+  },
+  "auto-submitted": {
+   "n": 16,
+   "only_first_right": 0,
+   "only_second_right": 0,
+   "mcnemar_p": 1.0
+  }
+ }
+}

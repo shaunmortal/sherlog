@@ -1,0 +1,253 @@
+{
+ "suite": "re3",
+ "set": "dev",
+ "cases": 9,
+ "methods": {
+  "auto": {
+   "n": 9,
+   "AC@1": 1.0,
+   "AC@3": 1.0,
+   "AC@5": 1.0,
+   "Avg@5": 1.0,
+   "AC@1_ci95": [
+    0.701,
+    1.0
+   ],
+   "cost_usd_total": 0.2863,
+   "cost_usd_median": 0.002513,
+   "answered": 8,
+   "wrong_when_answered": 0,
+   "right_when_answered": 1.0,
+   "wrong_if_first_suspect_always_shipped": 0
+  },
+  "graph-rc": {
+   "n": 9,
+   "AC@1": 0.7778,
+   "AC@3": 0.8889,
+   "AC@5": 0.8889,
+   "Avg@5": 0.8667,
+   "AC@1_ci95": [
+    0.453,
+    0.937
+   ]
+  },
+  "graph": {
+   "n": 9,
+   "AC@1": 0.7778,
+   "AC@3": 0.8889,
+   "AC@5": 0.8889,
+   "Avg@5": 0.8667,
+   "AC@1_ci95": [
+    0.453,
+    0.937
+   ]
+  },
+  "robust": {
+   "n": 9,
+   "AC@1": 0.5556,
+   "AC@3": 0.6667,
+   "AC@5": 0.7778,
+   "Avg@5": 0.6889,
+   "AC@1_ci95": [
+    0.267,
+    0.811
+   ]
+  },
+  "zscore": {
+   "n": 9,
+   "AC@1": 0.8889,
+   "AC@3": 0.8889,
+   "AC@5": 1.0,
+   "Avg@5": 0.9111,
+   "AC@1_ci95": [
+    0.565,
+    0.98
+   ]
+  },
+  "baro": {
+   "n": 9,
+   "AC@1": 0.2222,
+   "AC@3": 1.0,
+   "AC@5": 1.0,
+   "Avg@5": 0.8222,
+   "AC@1_ci95": [
+    0.063,
+    0.547
+   ]
+  },
+  "circa": {
+   "n": 6,
+   "AC@1": 0.8333,
+   "AC@3": 1.0,
+   "AC@5": 1.0,
+   "Avg@5": 0.9333,
+   "AC@1_ci95": [
+    0.436,
+    0.97
+   ]
+  },
+  "e_diagnosis": {
+   "n": 9,
+   "AC@1": 0.0,
+   "AC@3": 0.2222,
+   "AC@5": 0.2222,
+   "Avg@5": 0.1556,
+   "AC@1_ci95": [
+    0.0,
+    0.299
+   ]
+  },
+  "mmbaro": {
+   "n": 9,
+   "AC@1": 0.3333,
+   "AC@3": 1.0,
+   "AC@5": 1.0,
+   "Avg@5": 0.8444,
+   "AC@1_ci95": [
+    0.121,
+    0.646
+   ]
+  },
+  "mmnsigma": {
+   "n": 9,
+   "AC@1": 0.8889,
+   "AC@3": 1.0,
+   "AC@5": 1.0,
+   "Avg@5": 0.9556,
+   "AC@1_ci95": [
+    0.565,
+    0.98
+   ]
+  },
+  "nsigma-len10": {
+   "n": 9,
+   "AC@1": 1.0,
+   "AC@3": 1.0,
+   "AC@5": 1.0,
+   "Avg@5": 1.0,
+   "AC@1_ci95": [
+    0.701,
+    1.0
+   ]
+  },
+  "nsigma-len2": {
+   "n": 9,
+   "AC@1": 0.7778,
+   "AC@3": 1.0,
+   "AC@5": 1.0,
+   "Avg@5": 0.9556,
+   "AC@1_ci95": [
+    0.453,
+    0.937
+   ]
+  },
+  "nsigma": {
+   "n": 9,
+   "AC@1": 0.7778,
+   "AC@3": 1.0,
+   "AC@5": 1.0,
+   "Avg@5": 0.9333,
+   "AC@1_ci95": [
+    0.453,
+    0.937
+   ]
+  },
+  "auto-submitted": {
+   "n": 9,
+   "AC@1": 1.0,
+   "AC@3": 1.0,
+   "AC@5": 1.0,
+   "Avg@5": 1.0,
+   "AC@1_ci95": [
+    0.701,
+    1.0
+   ],
+   "cost_usd_total": 0.2863,
+   "cost_usd_median": 0.002513,
+   "answered": 8,
+   "wrong_when_answered": 0,
+   "right_when_answered": 1.0,
+   "wrong_if_first_suspect_always_shipped": 0
+  }
+ },
+ "paired_vs_auto": {
+  "graph-rc": {
+   "n": 9,
+   "only_first_right": 2,
+   "only_second_right": 0,
+   "mcnemar_p": 0.5
+  },
+  "graph": {
+   "n": 9,
+   "only_first_right": 2,
+   "only_second_right": 0,
+   "mcnemar_p": 0.5
+  },
+  "robust": {
+   "n": 9,
+   "only_first_right": 4,
+   "only_second_right": 0,
+   "mcnemar_p": 0.125
+  },
+  "zscore": {
+   "n": 9,
+   "only_first_right": 1,
+   "only_second_right": 0,
+   "mcnemar_p": 1.0
+  },
+  "baro": {
+   "n": 9,
+   "only_first_right": 7,
+   "only_second_right": 0,
+   "mcnemar_p": 0.015625
+  },
+  "circa": {
+   "n": 6,
+   "only_first_right": 1,
+   "only_second_right": 0,
+   "mcnemar_p": 1.0
+  },
+  "e_diagnosis": {
+   "n": 9,
+   "only_first_right": 9,
+   "only_second_right": 0,
+   "mcnemar_p": 0.00390625
+  },
+  "mmbaro": {
+   "n": 9,
+   "only_first_right": 6,
+   "only_second_right": 0,
+   "mcnemar_p": 0.03125
+  },
+  "mmnsigma": {
+   "n": 9,
+   "only_first_right": 1,
+   "only_second_right": 0,
+   "mcnemar_p": 1.0
+  },
+  "nsigma-len10": {
+   "n": 9,
+   "only_first_right": 0,
+   "only_second_right": 0,
+   "mcnemar_p": 1.0
+  },
+  "nsigma-len2": {
+   "n": 9,
+   "only_first_right": 2,
+   "only_second_right": 0,
+   "mcnemar_p": 0.5
+  },
+  "nsigma": {
+   "n": 9,
+   "only_first_right": 2,
+   "only_second_right": 0,
+   "mcnemar_p": 0.5
+  },
+  "auto-submitted": {
+   "n": 9,
+   "only_first_right": 0,
+   "only_second_right": 0,
+   "mcnemar_p": 1.0
+  }
+ }
+}
