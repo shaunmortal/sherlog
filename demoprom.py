@@ -3,6 +3,10 @@ a "monitoring store" and watch an incident investigate itself without a Promethe
 settings offer it in one click). Each hour has its own outage, a service and a fault drawn from the hour, and it is
 always in progress at the moment asked about: the 10 minutes before `end` are the simulator's 10 minutes, its last
 tick at `end`. The agent reads it only as any store is read, through connect.py; the truth is a separate call.
+
+The store also answers two instant queries, as a team's store does with service-graph metrics and kube-state-metrics
+in it: who calls whom, and when each service's ReplicaSets were created. In the demo an outage follows a deploy of
+its service, so the Jira app can show the call graph it found by itself and the deploy to roll back (`instant`).
 """
 from __future__ import annotations
 
@@ -16,6 +20,12 @@ QUERIES = {m: f"sherlog_demo_{m}" for m in sim.METRICS}  # one PromQL name per m
 CONFIG = {"queries": QUERIES, "service_label": "service"}  # no calls: the shop's own call graph
 HOUR_SECONDS = 3600
 MAX_SEED_TRIES = 20  # a seed whose fault raises no alarm is skipped; the next one is tried
+GRAPH_METRIC = "traces_service_graph_request_total"  # an OpenTelemetry or Tempo service graph: labels client, server
+DEPLOY_METRIC = "kube_replicaset_created"            # kube-state-metrics: a ReplicaSet's creation time, unix seconds
+NAMESPACE = "shop"
+DEPLOY_LEAD_SECONDS = 240             # the hour's broken service was deployed this long before its fault began
+LAST_GOOD_SECONDS = 3 * 24 * 3600     # every service's earlier ReplicaSet is this old when the hour starts
+HASH_LETTERS = "bcdfghjklmnpqrstvwxz2456789"  # what Kubernetes writes a pod-template-hash in
 
 
 def scenario(at: float) -> tuple[str, str, int]:
@@ -53,6 +63,34 @@ def answer(query: str, start: float, end: float, at: float) -> dict:
     result = [{"metric": {"service": s}, "values": [[ts, repr(round(value(s, ts), 6))] for ts in stamps]}
               for s in sim.SERVICES]
     return {"status": "success", "data": {"resultType": "matrix", "result": result}}
+
+
+def _replicaset(service: str, version: object) -> str:
+    """A ReplicaSet's name as Kubernetes makes it: the Deployment's name and a pod-template-hash."""
+    return f"{service}-" + "".join(random.Random(f"sherlog-demo:{service}:{version}").choices(HASH_LETTERS, k=10))
+
+
+def instant(query: str, at: float) -> dict:
+    """A `query` (instant) answer for the outage in progress at `at`. A query on GRAPH_METRIC gets the shop's call
+    graph, one series per call. A query on DEPLOY_METRIC gets, for each service it names in quotes (every service
+    when it names none), the ReplicaSet that service has run on for days, and for the service this hour's outage is
+    about a new one as well, created DEPLOY_LEAD_SECONDS before its fault began. Any other query matches nothing."""
+    def vector(samples) -> dict:
+        result = [{"metric": labels, "value": [at, repr(float(value))]} for labels, value in samples]
+        return {"status": "success", "data": {"resultType": "vector", "result": result}}
+
+    if GRAPH_METRIC in query:
+        return vector(({"client": s, "server": c}, 1) for s, callees in sim.CALLEES.items() for c in callees)
+    if DEPLOY_METRIC not in query:
+        return vector(())
+    inc = _incident(at)
+    hour = int(at // HOUR_SECONDS)
+    began = at - (sim.WINDOW_TICKS - 1 - inc.onset) * sim.TICK_SECONDS
+    named = [s for s in sim.SERVICES if f'"{s}"' in query] or list(sim.SERVICES)
+    created = [(s, "last-good", hour * HOUR_SECONDS - LAST_GOOD_SECONDS) for s in named]
+    if inc.root in named:
+        created.append((inc.root, hour, began - DEPLOY_LEAD_SECONDS))
+    return vector(({"namespace": NAMESPACE, "replicaset": _replicaset(s, version)}, t) for s, version, t in created)
 
 
 def fetch(url: str, at: float):

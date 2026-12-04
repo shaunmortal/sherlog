@@ -42,6 +42,41 @@ def test_the_demo_outage_holds_for_the_hour_and_changes_with_it():
     assert demoprom.answer("up", 0, 10, 10)["data"]["result"] == []  # an unknown query matches nothing
 
 
+def test_the_demo_store_also_says_who_calls_whom_and_which_service_was_deployed_before_its_outage():
+    at = 1_765_000_000.0
+    graph = demoprom.instant(f"sum by (client, server) (increase({demoprom.GRAPH_METRIC}[1h])) > 0", at)
+    assert graph["status"] == "success" and graph["data"]["resultType"] == "vector"
+    edges = {(r["metric"]["client"], r["metric"]["server"]) for r in graph["data"]["result"]}
+    assert edges == {(s, c) for s, callees in sim.CALLEES.items() for c in callees}  # the shop's own call graph
+    assert all(float(r["value"][1]) > 0 for r in graph["data"]["result"])
+
+    root, fault, seed = demoprom.scenario(at)
+    fault_began = at - (sim.WINDOW_TICKS - 1 - sim.simulate(root, fault, seed).onset) * sim.TICK_SECONDS
+    owned = 'kube_replicaset_created and on (namespace, replicaset) kube_replicaset_owner{owner_name="%s"}'
+    sets = demoprom.instant(owned % root, at)["data"]["result"]
+    assert all(r["metric"]["replicaset"].startswith(f"{root}-") and r["metric"]["namespace"] for r in sets)
+    created = sorted(float(r["value"][1]) for r in sets)
+    assert len(created) == 2 and created[1] == fault_began - demoprom.DEPLOY_LEAD_SECONDS  # deployed, then it broke
+    assert created[0] < at - 24 * 3600                                                     # and one from days ago
+    names = {r["metric"]["replicaset"] for r in sets}
+    assert len(names) == 2                                                                 # each its own name,
+    assert names == {r["metric"]["replicaset"] for r in demoprom.instant(owned % root, at + 30)["data"]["result"]}
+    other = next(s for s in sim.SERVICES if s != root)
+    healthy = demoprom.instant(owned % other, at)["data"]["result"]
+    assert len(healthy) == 1 and float(healthy[0]["value"][1]) < at - 24 * 3600  # no deploy before the outage
+    assert len(demoprom.instant("kube_replicaset_created", at)["data"]["result"]) == len(sim.SERVICES) + 1
+    assert demoprom.instant("up", at)["data"] == {"resultType": "vector", "result": []}  # anything else: nothing
+
+
+def test_the_demo_stores_instant_query_is_served_as_prometheus_serves_it(api):
+    now = time.time()
+    path = demoprom.PATH + "/api/v1/query"
+    res = api.get(path, params={"query": demoprom.GRAPH_METRIC, "time": f"{now:.3f}"})
+    assert res.status_code == 200 and res.json()["data"]["resultType"] == "vector" and res.json()["data"]["result"]
+    assert api.get(path, params={"query": demoprom.DEPLOY_METRIC}).json()["data"]["result"]  # no time: now
+    assert api.get(path, params={"query": "up", "time": now - 2 * 24 * 3600}).status_code == 422
+
+
 # --- a named store ---------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("url", ["http://prom.example.com", "https://user:pw@prom.example.com", "ftp://x", "https://"])

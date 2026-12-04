@@ -1063,6 +1063,17 @@ def demo_query_range(query: str = Query(max_length=200), start: float = Query(),
     return demoprom.answer(query, start, end, now - now % sim.TICK_SECONDS)
 
 
+@app.get(demoprom.PATH + "/api/v1/query")
+def demo_query(query: str = Query(max_length=400), at: float | None = Query(default=None, alias="time")) -> dict:
+    """Sherlog's demo store's instant query: who calls whom in the shop (the service-graph metric) and when its
+    services were deployed (kube-state-metrics), for the outage in progress at `time`, now when omitted."""
+    now = time.time()
+    at = now if at is None else at
+    if not now - SOURCE_LOOKBACK_SECONDS <= at <= now + SOURCE_CLOCK_SKEW_SECONDS:
+        raise HTTPException(422, "time must be within the last day.")
+    return demoprom.instant(query, at)
+
+
 @app.get(demoprom.PATH + "/truth")
 def demo_truth(at: float = Query()) -> dict:
     """What the demo store broke for the outage at `at`: for showing after an investigation, never to the agent."""
