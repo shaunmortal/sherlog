@@ -20,11 +20,13 @@ def has_baseline(inc: sim.Incident) -> bool:
 
 def still_abnormal(before: sim.Incident, after: sim.Incident) -> list[str]:
     """'service metric' for every reading whose last minute in `after` is still far above its healthy baseline in
-    `before`, the incident that was investigated. An empty list: everything is back to normal."""
+    `before`, the incident that was investigated, or that `after` no longer reports (a fix nobody can see is not
+    cleared). An empty list: everything is back to normal."""
     out = []
-    for service in after.services:
-        for metric in after.measured.get(service, ()):
-            if (service, metric) not in before.stats:
+    for service in before.services:
+        for metric in before.measured[service]:
+            if metric not in after.measured.get(service, ()):
+                out.append(f"{service} {metric} (no data now)")
                 continue
             mean, std = before.stats[(service, metric)]
             recent = after.series[service][metric][-RECENT_TICKS:]

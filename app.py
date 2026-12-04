@@ -1037,7 +1037,7 @@ async def _store_document(request: Request, body: SourceRequest) -> tuple[dict, 
     if not now - SOURCE_LOOKBACK_SECONDS <= end <= now + SOURCE_CLOCK_SKEW_SECONDS:
         raise HTTPException(422, "end must be within the last day.")
     if _is_demo_store(body.source.url, request):
-        source = connect.Source(url=body.source.url, queries=demoprom.QUERIES)
+        source = connect.Source(url=body.source.url, queries=demoprom.QUERIES, simulated=True)
         fetch, demo = (lambda url: demoprom.fetch(url, end)), True
     else:
         if _partner_site(request) is None:

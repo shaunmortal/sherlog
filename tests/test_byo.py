@@ -198,7 +198,7 @@ def test_converter_refuses_long_gaps_missing_series_and_unmapped_services():
         prom.resample(series[("payment", "cpu_pct")], [T0 + 5], "payment cpu_pct")
     with pytest.raises(ValueError, match=r"step=5s"):
         prom.resample(series[("cart", "latency_ms")], [T0 + 35], "cart latency_ms")
-    with pytest.raises(ValueError, match="no data for 42 series"):
+    with pytest.raises(ValueError, match="no data for 9 of the shop's services"):
         prom.convert(series)
     with pytest.raises(ValueError, match="'cartservice'.*--map"):
         prom.load_matrix(json.loads(FIXTURE.read_text()), None, "service", {})

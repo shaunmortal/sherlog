@@ -178,11 +178,13 @@ def _top_anomalies(inc: sim.Incident, args: dict) -> tuple[str, set[str]]:
 
 def _get_metric(inc: sim.Incident, args: dict) -> tuple[str, set[str]]:
     s, m = args["service"], args["metric"]
+    if m not in inc.measured[s]:
+        return f"{s} does not report {m}; it reports {', '.join(inc.measured[s])}", set()
     mean, std = inc.stats[(s, m)]
     z = inc.window_z(s, m)
     if inc.z(s, m, inc.now) >= EVIDENCE_Z:
         since = inc.now
-        while since > sim.BASELINE_TICKS and inc.z(s, m, since - 1) >= EVIDENCE_Z:
+        while since > inc.baseline_end and inc.z(s, m, since - 1) >= EVIDENCE_Z:
             since -= 1
         state = f"abnormal since {_at(inc, since)}"
     else:
@@ -250,7 +252,7 @@ def _check_args(inc: sim.Incident, name: str, args) -> str | None:
     if args.get("service") not in inc.services:
         return f"unknown service {args.get('service')!r}; known: {', '.join(inc.services)}"
     known = inc.measured[args["service"]]
-    if name == "get_metric" and args.get("metric") not in known:
+    if name == "get_metric" and args.get("metric") not in inc.metrics:
         return f"unknown metric {args.get('metric')!r}; known: {', '.join(known)}"
     return None
 
@@ -549,10 +551,24 @@ def _sustained(inc: sim.Incident, service: str, metrics: tuple[str, ...] | None 
     return any(sum(inc.z(service, m, t) >= EVIDENCE_Z for t in ticks) >= sim.ALARM_SUSTAIN_TICKS for m in metrics)
 
 
+# A research variant, off in the product: also credit a service with its callers' trouble when what moved is its
+# own CPU, memory or other resource metric and a direct caller is slow or failing. On real telemetry a starved or
+# restarting service often reports no slowness of its own (it is down, or it does not measure latency) while its
+# callers do. scripts/benchmark/run.py --resource-causes turns it on.
+RESOURCE_CAUSES = False
+
+
+def _harms_callers(inc: sim.Incident, service: str) -> bool:
+    if _sustained(inc, service, PROPAGATING):
+        return True
+    return RESOURCE_CAUSES and _sustained(inc, service) and any(
+        _sustained(inc, caller, PROPAGATING) for caller in inc.callers[service])
+
+
 def _explains(inc: sim.Incident, service: str, abnormal: list[str]) -> list[str]:
     """The abnormal services this one can account for: itself, and its callers only if its own latency or
     errors are abnormal (a busy CPU or a full heap that slows nobody down cannot make callers slow)."""
-    reach = upstream(service, inc.callers) if _sustained(inc, service, PROPAGATING) else {service}
+    reach = upstream(service, inc.callers) if _harms_callers(inc, service) else {service}
     return [s for s in abnormal if s in reach]
 
 

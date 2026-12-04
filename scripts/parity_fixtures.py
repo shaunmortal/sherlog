@@ -36,7 +36,7 @@ def _own_metrics_doc() -> dict:
 
 
 def _docs() -> dict[str, dict]:
-    source = connect.Source(url="https://demo.example" + demoprom.PATH, queries=demoprom.QUERIES)
+    source = connect.Source(url="https://demo.example" + demoprom.PATH, queries=demoprom.QUERIES, simulated=True)
     return {
         "sample": byo.sample(),
         "graph": byo.graph_sample(),
@@ -62,6 +62,8 @@ def _calls(inc: sim.Incident) -> list[investigate.Call]:
     asks += [("get_metric", {"service": "nope", "metric": inc.metrics[0]}),
              ("get_metric", {"service": inc.services[0], "metric": "nope"}),
              ("get_logs", {}), ("read_secrets", {"service": inc.services[0]}), ("get_logs", ["not", "an", "object"])]
+    lacking = [(s, m) for s in inc.services for m in inc.metrics if m not in inc.measured[s]]
+    asks += [("get_metric", {"service": s, "metric": m}) for s, m in lacking[:1]]  # one a service does not report
     return [investigate.run_tool(inc, name, args, f"c{i}") for i, (name, args) in enumerate(asks)]
 
 
@@ -119,36 +121,71 @@ def _incident(doc: dict) -> dict:
 
 
 OWN_NAMES = {"frontend": "orders-api", "payment": "billing", "catalog": "search"}
+TEAM_DROPPED = "catalog"        # nothing in the store: left out, its callers then call what it called
+TEAM_NO_RED = ("db", "cache")   # no HTTP latency or error rate, as a database or a cache reports
+TEAM_IDLE = ("shipping", "latency_ms")  # every sample NaN, as an idle service's 0/0 latency is
+TEAM_CORES = ("frontend", 4)    # CPU summed over its cores and instances: past 100%
+
+
+def _own_names(result: list[dict], metric: str) -> list[dict]:
+    return [{**r, "metric": {"service": OWN_NAMES[r["metric"]["service"]]}}
+            for r in result if r["metric"]["service"] in OWN_NAMES]
+
+
+def _team(result: list[dict], metric: str) -> list[dict]:
+    """The demo shop as a team's real store reports it: some services lack some metrics, or all of them."""
+    out = []
+    for r in result:
+        service = r["metric"]["service"]
+        if service == TEAM_DROPPED or (service in TEAM_NO_RED and metric in ("latency_ms", "error_rate")):
+            continue
+        values = r["values"]
+        if (service, metric) == TEAM_IDLE:
+            values = [[t, "NaN"] for t, _ in values]
+        if (service, metric) == (TEAM_CORES[0], "cpu_pct"):
+            values = [[t, repr(float(v) * TEAM_CORES[1])] for t, v in values]
+        out.append({**r, "values": values})
+    return out
+
+
+# name -> (how its answers differ from the demo store's, its call graph, whether it serves the simulator)
+STORES = {"demo-store": (None, None, True), "own-names": (_own_names, None, False),
+          "team-store": (_team, {s: list(c) for s, c in sim.CALLEES.items()}, False)}
 
 
 def _stores() -> dict[str, dict]:
-    """A store read straight from Prometheus answers: the demo store, and one with its own service names and no
-    call graph. Each query's answer is recorded with the document made from them."""
+    """A store read straight from Prometheus answers: the demo store; one with its own service names and no call
+    graph; and a team's store with partial metrics, a service with none, and CPU past 100%. Each query's answer is
+    recorded with the document made from them."""
     out = {}
-    for name, rename in (("demo-store", None), ("own-names", OWN_NAMES)):
+    for name, (change, calls, simulated) in STORES.items():
         answers = {}
 
-        def get(url: str, rename=rename, answers=answers) -> dict:
+        def get(url: str, change=change, answers=answers) -> dict:
             answer = demoprom.fetch(url, DEMO_AT)
-            if rename:
-                kept = [{**r, "metric": {"service": rename[r["metric"]["service"]]}}
-                        for r in answer["data"]["result"] if r["metric"]["service"] in rename]
-                answer = {**answer, "data": {**answer["data"], "result": kept}}
-            answers[url.split("query=")[1].split("&")[0]] = answer
+            query = url.split("query=")[1].split("&")[0]
+            if change:
+                metric = next(m for m, q in demoprom.QUERIES.items() if q == query)
+                answer = {**answer, "data": {**answer["data"], "result": change(answer["data"]["result"], metric)}}
+            answers[query] = answer
             return answer
 
-        source = connect.Source(url="https://demo.example" + demoprom.PATH, queries=demoprom.QUERIES)
+        source = connect.Source(url="https://demo.example" + demoprom.PATH, queries=demoprom.QUERIES, calls=calls,
+                                simulated=simulated)
         doc = connect.fetch_document(source, DEMO_AT, fetch=get)
-        out[name] = {"end": DEMO_AT, "queries": demoprom.QUERIES, "answers": answers, "doc": doc}
+        out[name] = {"end": DEMO_AT, "queries": demoprom.QUERIES, "calls": calls, "simulated": simulated,
+                     "answers": answers, "doc": doc}
     return out
 
 
 def main() -> None:
     out = Path(sys.argv[1])
+    stores = _stores()
+    docs = {**_docs(), "team-store": stores["team-store"]["doc"]}
     fixtures = {"engine": {"max_tool_rounds": investigate.MAX_TOOL_ROUNDS, "evidence_z": investigate.EVIDENCE_Z,
                            "answer_confidence": investigate.ANSWER_CONFIDENCE},
-                "incidents": {name: _incident(doc) for name, doc in _docs().items()},
-                "stores": _stores()}
+                "incidents": {name: _incident(doc) for name, doc in docs.items()},
+                "stores": stores}
     out.write_text(json.dumps(fixtures, ensure_ascii=False, allow_nan=False) + "\n")
     print(f"wrote {out} ({out.stat().st_size // 1024} KB, {len(fixtures['incidents'])} incidents)")
 

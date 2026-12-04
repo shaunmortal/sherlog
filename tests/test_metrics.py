@@ -112,13 +112,16 @@ def test_without_metrics_every_service_still_needs_all_four():
     assert any(e["loc"] == ["body", "series", "cart", "cpu_pct"] and "Field required" in e["msg"] for e in errors)
 
 
-def test_the_tools_offer_the_uploads_metrics_and_refuse_one_a_service_does_not_report():
+def test_the_tools_offer_the_uploads_metrics_and_say_plainly_which_a_service_does_not_report():
     inc = _incident()
     tools = inv.tools_for(inc, inv.TOOLS)
     get_metric = next(t for t in tools if t["name"] == "get_metric")
     assert get_metric["input_schema"]["properties"]["metric"]["enum"] == METRICS
     call = inv.run_tool(inc, "get_metric", {"service": "db", "metric": "latency_ms"}, "c1")
-    assert call.error and "unknown metric 'latency_ms'; known: cpu, diskio" in call.text
+    assert not call.error and not call.shows
+    assert call.text.endswith("db does not report latency_ms; it reports cpu, diskio")
+    unknown = inv.run_tool(inc, "get_metric", {"service": "db", "metric": "disk"}, "c3")
+    assert unknown.error and "unknown metric 'disk'; known: cpu, diskio" in unknown.text
     shown = inv.run_tool(inc, "get_metric", {"service": "db", "metric": "diskio"}, "c2")
     assert not shown.error and shown.shows == {"db"}
     top = inv.run_tool(inc, "top_anomalies", {}, "c0")

@@ -153,14 +153,17 @@ python scripts/prom_to_sherlog.py latency_ms=latency.json error_rate=errors.json
   `label_replace`.
 - `--service-label app` reads the service from another label. `--end UNIX_TIME` picks the window's last tick.
   The default is the newest sample.
-- NaN samples count as missing. A single missing reading is filled with a straight line between its
-  neighbours, and at the window's edges the nearest sample is held for at most 5 s. Two or more missing in a row
-  are refused, with the series and the times named. The alarm needs 3 abnormal readings in a row, and invented
-  ones could fake that.
+- NaN samples count as missing, and a series of nothing but NaN as absent. A single missing reading is filled
+  with a straight line between its neighbours, and at the window's edges the nearest sample is held for at most
+  5 s. Two or more missing in a row are refused, with the series and the times named. The alarm needs 3 abnormal
+  readings in a row, and invented ones could fake that.
+- A service that lacks some metrics (a database has no HTTP latency) keeps the ones it has, and the document
+  lists them in `metrics`. With `--calls`, a service with none is left out and its callers call what it called;
+  without, every one of the shop's services needs at least one.
 - Values outside a metric's limits are clamped to them, as the simulator's own monitoring does.
 - The script refuses a bad call graph, with the same messages as the server, and unknown services (add them to
   `--calls`, map them, or filter them out of the query), two series for the same service and metric (aggregate
-  them), and missing services or metrics. Its output passes the server's checks,
+  them), and input with no series at all. Its output passes the server's checks,
   so a file it writes is always accepted. It does not convert logs. Add those yourself in the shape above.
 
 **Scrape every 5 s.** Prometheus fills a `step=5s` query from slower scrapes by repeating each sample, and then

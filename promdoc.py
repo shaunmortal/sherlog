@@ -1,7 +1,8 @@
 """Prometheus query_range answers to a Sherlog incident document: the conversion shared by
 scripts/prom_to_sherlog.py (files a team exported) and connect.py (Sherlog querying the team's Prometheus itself).
 The 10 minutes up to the newest sample (or `end`) become 120 ticks of 5 s; a single missing reading is filled with
-a straight line, longer gaps are refused rather than invented."""
+a straight line, longer gaps are refused rather than invented. A service is kept when it has at least one of the
+metrics (a database has no HTTP latency); a metric it lacks is left out, never invented."""
 from __future__ import annotations
 
 import bisect
@@ -52,9 +53,8 @@ def load_matrix(answer: dict, metric: str | None, service_label: str, rename: di
             raise ValueError(f"two series for {service} {name}: aggregate them in the query, e.g. "
                              f"avg by ({service_label}) (...)")
         points = sorted((float(t), float(v)) for t, v in result.get("values", []) if math.isfinite(float(v)))
-        if not points:
-            raise ValueError(f"{service} {name} has no finite samples")
-        out[(service, name)] = points
+        if points:  # only NaN (an idle service's latency is 0/0): the service does not report it
+            out[(service, name)] = points
     return out
 
 
@@ -82,27 +82,57 @@ def resample(points: Points, ticks: list[float], where: str) -> list[float]:
 
 
 def _clamp(metric: str, value: float) -> float:
-    """Into the metric's limits, as the simulator's own monitoring does (no latency below 0.1 ms, say)."""
+    """Into the metric's limits, as the simulator's own monitoring does (no latency below 0.1 ms, say). A metric
+    under a name of its own has none."""
+    if metric not in sim.LIMITS:
+        return value
     lo, hi = sim.LIMITS[metric]
     return max(lo, value) if hi is None else min(hi, max(lo, value))
 
 
+def _kept_graph(calls: dict[str, list[str]], found: set[str]) -> dict[str, list[str]]:
+    """The call graph over the services found: one with no data is left out, and its callers call what it called
+    instead, so a chain through it still holds."""
+    def reach(service: str, seen: set[str]) -> list[str]:
+        # each left-out service is walked once per caller: a second visit could only repeat callees already listed
+        out: list[str] = []
+        for callee in calls[service]:
+            if callee in found:
+                out.append(callee)
+            elif callee not in seen:
+                seen.add(callee)
+                out += reach(callee, seen)
+        return out
+
+    return {s: [c for c in dict.fromkeys(reach(s, {s})) if c != s] for s in calls if s in found}
+
+
 def convert(series: dict[tuple[str, str], Points], end: float | None = None,
-            calls: dict[str, list[str]] | None = None) -> dict:
+            calls: dict[str, list[str]] | None = None, metrics: tuple[str, ...] = sim.METRICS) -> dict:
     """The incident document for the 10 minutes up to `end` (default: the newest sample), over the services of
-    `calls`, the team's own call graph, or else the shop's."""
+    `calls`, the team's own call graph, or else the shop's. `metrics` are the names the series are kept under; the
+    document lists them unless they are the shop's four and every service reports all four."""
+    found = {s for s, _ in series}
+    if not found:
+        raise ValueError("no data: none of the queries returned a series for these 10 minutes")
+    if calls is None:
+        missing = [s for s in sim.SERVICES if s not in found]
+        if missing:
+            raise ValueError(f"no data for {len(missing)} of the shop's services: {', '.join(missing)}")
+    else:
+        calls = _kept_graph(byo.read_calls(calls), found)
     services = byo.services_of(calls)
-    missing = [f"{s} {m}" for s in services for m in sim.METRICS if (s, m) not in series]
-    if missing:
-        raise ValueError(f"no data for {len(missing)} series: {', '.join(missing)}")
+    reported = tuple(m for m in metrics if any((s, m) in series for s in services))
+    complete = metrics == sim.METRICS and all((s, m) in series for s in services for m in metrics)
     end = max(points[-1][0] for points in series.values()) if end is None else end
     ticks = [end - (sim.WINDOW_TICKS - 1 - k) * sim.TICK_SECONDS for k in range(sim.WINDOW_TICKS)]
     doc = {
         "format": byo.FORMAT,
         "tick_seconds": sim.TICK_SECONDS,
         **({} if calls is None else {"calls": calls}),
-        "series": {s: {m: [_clamp(m, v) for v in resample(series[(s, m)], ticks, f"{s} {m}")] for m in sim.METRICS}
-                   for s in services},
+        **({} if complete else {"metrics": list(reported)}),
+        "series": {s: {m: [_clamp(m, v) for v in resample(series[(s, m)], ticks, f"{s} {m}")]
+                       for m in reported if (s, m) in series} for s in services},
         "logs": [],
     }
     byo.IncidentDoc.model_validate(doc)  # the same checks the server runs, so a written file is always accepted

@@ -28,7 +28,7 @@ def test_the_demo_store_answers_as_prometheus_does_and_an_alarm_fires_at_the_mom
     assert answer["status"] == "success" and answer["data"]["resultType"] == "matrix"
     assert {r["metric"]["service"] for r in answer["data"]["result"]} == set(sim.SERVICES)
     assert answer["data"]["result"][0]["values"][-1][0] == at
-    source = connect.Source(url=DEMO, queries=demoprom.QUERIES)
+    source = connect.Source(url=DEMO, queries=demoprom.QUERIES, simulated=True)  # as the server reads its demo store
     incident = byo.to_incident(byo.IncidentDoc.model_validate(
         connect.fetch_document(source, at, fetch=lambda url: demoprom.fetch(url, at))))
     assert incident.alarm is not None

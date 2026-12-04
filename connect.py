@@ -31,6 +31,10 @@ STEP_SECONDS = sim.TICK_SECONDS
 WINDOW_SECONDS = sim.WINDOW_TICKS * sim.TICK_SECONDS
 
 Fetch = Callable[[str], dict]         # a query_range URL -> its parsed JSON answer
+# A team's CPU is summed over its instances and cores, so it passes 100%, and its CPU and memory are not on the
+# simulator's scale. Under names of their own they get no cap and the noise floor of an upload's own metric (1% of
+# the level, sim.std_floor), not the simulator's fixed one. Sherlog's demo store serves the simulator: it keeps them.
+STORE_NAMES = {"latency_ms": "latency_ms", "error_rate": "error_rate", "cpu_pct": "cpu", "memory_mb": "memory"}
 
 
 @dataclass(frozen=True)
@@ -41,6 +45,7 @@ class Source:
     calls: Mapping[str, list[str]] | None = None
     rename: Mapping[str, str] = field(default_factory=dict)
     token: str | None = None
+    simulated: bool = False  # the store serves the simulator (Sherlog's demo store): read with the simulator's names
 
 
 def _source(url: str, config: Mapping, token: str | None, where: str) -> Source:
@@ -146,13 +151,16 @@ def fetch_document(source: Source, end: float, fetch: Fetch | None = None) -> di
     """The incident document for the 10 minutes ending at `end` (unix seconds), checked as an upload is."""
     get = fetch or http_fetch(source)
     services = tuple(source.calls) if source.calls else None
+    name = (lambda m: m) if source.simulated else STORE_NAMES.__getitem__
     start = end - WINDOW_SECONDS
     series: dict = {}
     for metric in sim.METRICS:
         # a step of margin on each side, so resampling has a sample at both edges of the window
         answer = get(query_url(source, source.queries[metric], start - STEP_SECONDS, end + STEP_SECONDS))
-        series = {**series, **promdoc.load_matrix(answer, metric, source.service_label, dict(source.rename), services)}
-    return promdoc.convert(series, end, dict(source.calls) if source.calls else _graph_for({s for s, _ in series}))
+        loaded = promdoc.load_matrix(answer, metric, source.service_label, dict(source.rename), services)
+        series = {**series, **{(s, name(m)): points for (s, m), points in loaded.items()}}
+    return promdoc.convert(series, end, dict(source.calls) if source.calls else _graph_for({s for s, _ in series}),
+                           tuple(map(name, sim.METRICS)))
 
 
 def _graph_for(found: set[str]) -> dict[str, list[str]] | None:

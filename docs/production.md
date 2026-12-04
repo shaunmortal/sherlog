@@ -53,6 +53,11 @@ the job it does, which is much weaker: give the graph if you can. `rename` maps 
 should use. The queries run over `query_range` at a 5-second step for the 10 minutes before the alert; an answer over
 5 MB is refused.
 
+A service may lack some of the four (a database has no HTTP latency): it is investigated on the ones it has, and one
+with none is left out, its callers then calling what it called. CPU and memory are read as `cpu` and `memory`, with no
+cap at 100% (the query sums cores and instances) and a noise floor of 1% of each service's own level, not the
+simulator's fixed one.
+
 ## 2. Send it your alerts
 
 In Alertmanager, add a receiver and route the alerts you want investigated to it:
