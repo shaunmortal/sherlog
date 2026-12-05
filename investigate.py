@@ -584,7 +584,9 @@ def graph_ranking(inc: sim.Incident) -> list[str]:
 
 
 _LINK = re.compile(r"https?://|www\.", re.IGNORECASE)
-_EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
+# an address is matched only from where a run of its first part's characters starts: tried from inside the run too, a
+# long word with no "@" took time growing with the square of its length (5 s for 40,000 letters)
+_EMAIL = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+\.[\w.]+")
 
 
 _SYSTEM_WORDS = r"(?:service|server|api|backend|database|db|cache|queue|pod|cluster|microservice)s?"
