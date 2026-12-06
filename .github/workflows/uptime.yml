@@ -1,10 +1,11 @@
 name: uptime
 
-# checks the live site every 30 minutes: a failed run means a page, the health check, the MCP endpoint or the security
+# checks the live site every 3 hours (each run bills a whole Actions minute; every 30 minutes took ~1,440 a month of
+# the 2,000 the account gets): a failed run means a page, the health check, the MCP endpoint or the security
 # headers are down, and the repo gets the alert. curl and jq only, no third-party actions
 on:
   schedule:
-    - cron: "*/30 * * * *"
+    - cron: "7 */3 * * *"
   workflow_dispatch:
 
 permissions: {}
