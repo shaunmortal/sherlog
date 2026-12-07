@@ -36,7 +36,7 @@ The story page, the console and the status page were built to WCAG 2.2 AA.
 
 ## Tests
 
-1,923 pytest tests run in CI on every push and pull request, with no API key:
+1,937 pytest tests run in CI on every push and pull request, with no API key:
 
 | File | Tests | What it covers |
 |---|---:|---|
@@ -59,4 +59,4 @@ The story page, the console and the status page were built to WCAG 2.2 AA.
 | [`tests/test_connect.py`](../tests/test_connect.py), [`tests/test_notify.py`](../tests/test_notify.py), [`tests/test_history.py`](../tests/test_history.py) | 15 | The Prometheus connector, Slack and Redis, and the incident history and feedback page (on SQLite) |
 | [`tests/test_moriarty.py`](../tests/test_moriarty.py), [`tests/test_dejavu_score.py`](../tests/test_dejavu_score.py), [`tests/test_canary.py`](../tests/test_canary.py) | 7 | Moriarty's fairness rule and fallback, the DejaVu scores recomputed from the committed records, and the daily canary's polling |
 
-[`tests/test_e2e.py`](../tests/test_e2e.py) adds 73 browser checks that run in CI against the app started on the runner with no API key: the content security policy on eight pages with no violation, layout shift under 0.1, axe-core on nine pages in both themes at laptop and phone size, and the main flows of the story page and the console, from a guess to a replay's verdict and **Skip to verdict**.
+[`tests/test_e2e.py`](../tests/test_e2e.py) adds 76 browser checks that run in CI against the app started on the runner with no API key: the content security policy on eight pages with no violation, layout shift under 0.1, axe-core on nine pages in both themes at laptop and phone size, and the main flows of the story page and the console, from a guess to a replay's verdict and **Skip to verdict**.

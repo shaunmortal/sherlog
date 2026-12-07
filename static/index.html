@@ -45,6 +45,18 @@
   .views .theme { padding: 0 18px; font-size: 15px; letter-spacing: 0; }
   .meta-link { display: inline-flex; align-items: center; gap: .5ch; min-height: 24px; margin-left: 10px; color: var(--accent-text); text-underline-offset: 3px; }
 
+  /* ---- the first screen: three ways to start, put away once a run begins ---- */
+  .start { padding: 26px 22px 24px; border-bottom: 1px solid var(--line); }
+  .start h2 { margin: 0 0 16px; font: 400 clamp(24px, 2.4vw, 34px)/1.15 var(--sans); letter-spacing: -.025em; }
+  .start-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .start-card { padding: 18px 20px; border: 0; border-radius: var(--radius-sm); background: var(--card); color: var(--text); box-shadow: var(--shadow); text-align: left; font: 14px/1.45 var(--sans);
+    transition: transform var(--hover) var(--ease-quad); }
+  .start-card:hover:not(:disabled) { transform: translateY(-2px); }
+  .start-card b { display: block; margin-bottom: 4px; font: 500 18px/1.3 var(--sans); letter-spacing: -.01em; }
+  .start-card span { color: var(--muted); }
+  .start-card.main { background: var(--accent); color: var(--on-accent); } .start-card.main span { color: inherit; }
+  @media (max-width: 760px) { .start { padding: 18px 22px; } .start-cards { grid-template-columns: minmax(0, 1fr); gap: 8px; } .start-card { padding: 13px 16px; } }
+
   /* ---- three columns ---- */
   .layout { display: grid; grid-template-columns: 300px minmax(0, 1fr) 380px; min-height: calc(100vh - 49px); }
   .col { min-width: 0; }
@@ -100,8 +112,9 @@
   /* beside the shop the Break button sits below the fold of a laptop, so it waits at the bottom of the screen on a
      band of page colour; the scroll padding keeps a focused choice from hiding behind it */
   .go-bar { display: flow-root; }
-  .phone-first { display: none; margin: 0 0 20px; }
-  @media (max-width: 760px) { .phone-first { display: block; } }
+  #moreOptions { margin-top: 18px; }
+  #moreOptions > summary { min-height: 24px; font-size: 14px; color: var(--muted); cursor: pointer; }
+  #moreOptions > summary:hover { color: var(--text); }
   #realLab { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--line); }
   @media (min-width: 761px) {
     .go-bar:has(#go:not(:disabled)) { position: sticky; bottom: 0; z-index: 1; margin: 0 -22px; padding: 0 22px 16px; background: linear-gradient(transparent, var(--bg) 18px); }
@@ -339,11 +352,18 @@
 </header>
 
 <main id="main" tabindex="-1">
+<section class="start" id="start" aria-labelledby="h-begin">
+  <h2 id="h-begin">An app just broke. See Sherlog find the cause.</h2>
+  <div class="start-cards">
+    <button type="button" class="start-card main" id="startReplay" disabled><b>Watch it solve an outage</b><span>Recorded, free, 11 seconds</span></button>
+    <button type="button" class="start-card" id="startReal" disabled><b>Break a real system</b><span>You choose what breaks, Sherlog isn't told. 2 minutes</span></button>
+    <button type="button" class="start-card" id="startMoriarty" disabled><b>Let a villain AI try to fool it</b><span>Moriarty breaks something and plants a decoy. 2 minutes</span></button>
+  </div>
+</section>
 <div class="layout" id="console">
   <h1 class="sr-only">Sherlog console</h1>
   <section class="col" id="left" aria-label="Controls">
     <div class="pad" id="breakPanel" role="tabpanel" aria-labelledby="tab-live">
-      <p class="phone-first"><button type="button" class="act" id="phoneReplay">Watch a recorded outage first · free, 11 s</button></p>
       <h2 class="label">Break something</h2>
       <p class="sub">1 · Service</p>
       <!-- until the shop's data arrives, blank cells hold each grid's place (11 services, 4 faults, 4 investigators,
@@ -352,11 +372,13 @@
       <p class="sub">2 · Fault</p>
       <div class="grid" id="faultGrid" role="radiogroup" aria-label="Fault to inject"><span class="cell wait" aria-hidden="true"><b>&nbsp;</b><small>&nbsp;</small></span><span class="cell wait" aria-hidden="true"><b>&nbsp;</b><small>&nbsp;</small></span><span class="cell wait" aria-hidden="true"><b>&nbsp;</b><small>&nbsp;</small></span><span class="cell wait" aria-hidden="true"><b>&nbsp;</b><small>&nbsp;</small></span></div>
       <p class="desc" id="faultDesc">Adds 400 ms to every request (slow network).</p>
-      <p class="sub">3 · Who investigates</p>
+      <details id="moreOptions"><summary>More options: model, difficulty</summary>
+      <p class="sub">Who investigates</p>
       <div class="grid" id="modelGrid" role="radiogroup" aria-label="Model that investigates"><span class="cell wait" aria-hidden="true"><b>&nbsp;</b><small>&nbsp;</small></span><span class="cell wait" aria-hidden="true"><b>&nbsp;</b><small>&nbsp;</small></span><span class="cell wait" aria-hidden="true"><b>&nbsp;</b><small>&nbsp;</small></span><span class="cell wait" aria-hidden="true"><b>&nbsp;</b><small>&nbsp;</small></span></div>
       <p class="desc" id="modelDesc">Claude Haiku 5.5 investigates first; Claude Opus 5.5 starts over only if its citations fail the check, it is under 80% sure, or another service would explain more of the outage. Numbers: cause named first, median cost per outage on the simulated shop.</p>
-      <p class="sub">4 · Difficulty</p>
+      <p class="sub">Difficulty</p>
       <div class="grid" id="modeGrid" role="radiogroup" aria-label="Difficulty"><span class="cell wait" aria-hidden="true"><b>&nbsp;</b><small>&nbsp;</small></span><span class="cell wait" aria-hidden="true"><b>&nbsp;</b><small>&nbsp;</small></span></div>
+      </details>
       <div class="go-bar"><button type="button" class="act" id="go">Break it live</button></div>
       <p class="hint">Claude investigates live, never told what you broke. Live runs are limited per visitor; replays are free.</p>
       <div id="realLab" hidden>
@@ -406,14 +428,6 @@
   </section>
 
   <section class="col" id="middle" aria-label="The shop">
-    <!-- the text the strip shows once /api/meta has loaded (renderStats), so nothing moves or flickers then -->
-    <div class="stats">
-      <div class="stat"><p class="label">Real outages · cause first</p><div class="big" id="statReal">92%</div><div class="small" id="statRealSub">252 held-out outages<br>on 3 real systems<br>no AI, same data: 83%</div></div>
-      <div class="stat"><p class="label">Best published method</p><div class="big" id="statPublished">81%</div><div class="small" id="statPublishedSub">the best of six we re-ran<br>case by case, Sherlog<br>leads 39 to 10</div></div>
-      <div class="stat"><p class="label">Cost per real outage</p><div class="big" id="statCost">$0.0024</div><div class="small" id="statCostSub">median, cheap model first<br>$8.01 for all 252</div></div>
-    </div>
-    <p class="note" id="statNote">Three real microservice systems (12, 15 and 68 services), each fault injected on purpose; every method ran on the same cases. Details and the simulated benchmark under Evidence.</p>
-
     <div class="head" id="teleHead">
       <div class="head-l">
         <h2 class="label" id="h-tele">Telemetry<span class="live" id="live" hidden><i></i><span id="liveText">PAUSED</span></span></h2>
@@ -434,6 +448,14 @@
       <div class="legend"><span><i></i>normal</span><span><i class="warn"></i>degraded</span><span><i class="bad"></i>failing</span><span>arrows: caller → callee</span></div>
     </div>
 
+    <!-- the text the strip shows once /api/meta has loaded (renderStats), so nothing moves or flickers then -->
+    <div class="stats">
+      <div class="stat"><p class="label">Real outages · cause first</p><div class="big" id="statReal">92%</div><div class="small" id="statRealSub">252 held-out outages<br>on 3 real systems<br>no AI, same data: 83%</div></div>
+      <div class="stat"><p class="label">Best published method</p><div class="big" id="statPublished">81%</div><div class="small" id="statPublishedSub">the best of six we re-ran<br>case by case, Sherlog<br>leads 39 to 10</div></div>
+      <div class="stat"><p class="label">Cost per real outage</p><div class="big" id="statCost">$0.0024</div><div class="small" id="statCostSub">median, cheap model first<br>$8.01 for all 252</div></div>
+    </div>
+    <p class="note" id="statNote">Three real microservice systems (12, 15 and 68 services), each fault injected on purpose; every method ran on the same cases. Details and the simulated benchmark under Evidence.</p>
+
     <div class="how">
       <h2 class="label">How an outage works</h2>
       <ol>
@@ -452,7 +474,7 @@
       <span class="agent" id="agent" hidden><span class="dots" id="agentDots" aria-hidden="true"></span><span class="agent-label" id="agentLabel"></span></span>
     </h2>
     <ol class="log" id="log" tabindex="0" aria-labelledby="h-log"><li class="empty">
-      <button type="button" class="act" id="replayStart">Replay outage #41 <small>(free, about 11 s)</small></button>
+      <button type="button" class="act ghost" id="replayStart">Replay outage #41 <small>(free, about 11 s)</small></button>
       Every tool call the agent makes will appear here.</li></ol>
     <!-- focusable, so the phone's jump link moves focus here before it hides itself, instead of dropping it to the page -->
     <h2 class="label side-head" id="h-verdict" tabindex="-1">Verdict</h2>
@@ -520,6 +542,7 @@ const UNIT = {
 
 let META = null;
 let state = freshState();
+let started = false;  // a run has begun, so the ways to start are put away
 let pick = { service: 'payment', fault: 'latency', model: 'auto', hard: false };
 const MODEL_NAME = { auto: 'Auto', opus: 'Claude Opus 5.5', sonnet: 'Claude Sonnet 5.5', haiku: 'Claude Haiku 5.5' };
 const MODEL_HINT = {
@@ -636,6 +659,7 @@ function showView(name) {
   $('#dataPanel').hidden = name !== 'data';
   $('#console').hidden = name === 'evidence';
   $('#evidence').hidden = name !== 'evidence';
+  $('#start').hidden = name !== 'live' || started;
   // back to choosing a live run, unless a replay still plays; the badge keeps naming a recording the charts still show
   if (name === 'live' && META && !state.running) nameRun(null);
   placeInks();
@@ -1339,6 +1363,8 @@ function renderDuel(d) {
 }
 
 function begin(message, investigator) {
+  started = true;
+  $('#start').hidden = true;
   state = { ...freshState(), running: true, investigator };
   fastForward = false;
   seenPills = new Set();
@@ -1368,6 +1394,8 @@ function setBusy(busy) {
   $('#go').disabled = busy || !META.live;
   $('#goReal').disabled = busy || !META.real?.enabled;
   $('#goMoriarty').disabled = busy || !META.real?.enabled;
+  $('#startReplay').disabled = busy || !replays.size;
+  $('#startReal').disabled = $('#startMoriarty').disabled = $('#goReal').disabled;
   $('#investigateBtn').disabled = busy || !META.live;
   $('#randomReplay').disabled = busy || !replays.size;
   for (const b of [...document.querySelectorAll('#replayPanel .cell'), $('#triageBtn'), $('#sampleUse'), $('#graphSampleUse')]) b.disabled = busy;  // each would redraw the charts
@@ -1795,8 +1823,9 @@ async function loadReplays() {
 }
 
 async function init() {
+  $('#start').hidden = location.hash.length > 1;  // a link to a view or an outage has already chosen; before the first paint
   // the page comes into focus block by block; what is below the fold waits until it is scrolled to
-  enter(document.querySelectorAll('.top > *, #breakPanel > *, .stat, .note, #teleHead, #right > *'), { ...REVEAL, delay: 60 });
+  enter(document.querySelectorAll('.top > *, #start > *, #breakPanel > *, #teleHead, #right > *'), { ...REVEAL, delay: 60 });
   $('#agentDots').replaceChildren(...Array.from({ length: 25 }, (_, n) => el('i', { style: `--k:${Math.floor(n / 5) + (n % 5)}` })));  // k: diagonal
   placeInks();
   document.fonts?.ready.then(placeInks);
@@ -1826,10 +1855,14 @@ async function init() {
   renderReal(META.real_benchmark);
   renderModels(META.evidence);
   useGraph(shopGraph());  // the map, the telemetry rows and the header's count of services
-  revealOnScroll(document.querySelectorAll('#mapHead, .map-wrap, .how, #evidence > *'));  // once the telemetry has pushed them down
+  revealOnScroll(document.querySelectorAll('#mapHead, .map-wrap, .stats, .note, .how, #evidence > *'));  // once the telemetry has pushed them down
   runIdle();
   $('#go').addEventListener('click', runLive);
-  $('#phoneReplay').addEventListener('click', () => runReplay(REPLAY_START));
+  // a card goes away with the run it starts, so keyboard focus moves to the log that run fills
+  const startRun = (run) => () => { run(); $('#log').focus({ preventScroll: true }); };
+  $('#startReplay').addEventListener('click', startRun(() => runReplay(REPLAY_START)));
+  $('#startReal').addEventListener('click', openRealLab);
+  $('#startMoriarty').addEventListener('click', startRun(() => runReal(true)));
   if (META.real?.enabled) {
     $('#realLab').hidden = false;
     choiceGrid($('#realSvcGrid'), META.real.services.map((s) => [s, s]), realPick, (s) => { realPick = s; press($('#realSvcGrid'), s); });
@@ -1860,14 +1893,19 @@ async function init() {
   openFromLink();
 }
 
+/** The real-system lab in view, its button focused. */
+function openRealLab() {
+  $('#realLab').scrollIntoView({ behavior: MOTION ? 'smooth' : 'auto', block: 'center' });
+  $('#goReal').focus({ preventScroll: true });
+}
+
 /** Links from the story page and the docs: /console#replay, #evidence, #data, #replay/41 to play outage 41, or
     #real for the real-system lab. */
 function openFromLink() {
   const [view, number] = location.hash.slice(1).split('/');
   if (view === 'real' && META.real?.enabled) {
     showView('live');
-    $('#realLab').scrollIntoView({ behavior: MOTION ? 'smooth' : 'auto', block: 'center' });
-    $('#goReal').focus({ preventScroll: true });
+    openRealLab();
     return;
   }
   if (!['live', 'replay', 'evidence', 'data'].includes(view)) return;

@@ -127,6 +127,32 @@ def test_the_first_screen_button_replays_outage_41_with_precise_labels(page, err
     assert errors == []
 
 
+@pytest.mark.parametrize("width", [1440, 390])
+def test_the_console_opens_on_three_ways_to_start_and_puts_them_away_once_a_run_begins(browser, width):
+    context = browser.new_context(viewport={"width": width, "height": 844})
+    page = context.new_page()
+    page.goto(f"{URL}/console", wait_until="networkidle")
+    start = page.locator("#start")
+    sync_api.expect(start.get_by_role("button")).to_have_count(3)
+    sync_api.expect(start.get_by_role("button").last).to_be_in_viewport()  # all three on the first screen, phones too
+    sync_api.expect(page.locator("#modelGrid")).to_be_hidden()  # the model and the difficulty wait under More options
+    page.locator("#moreOptions > summary").click()
+    sync_api.expect(page.locator("#modelGrid")).to_be_visible()
+    page.get_by_role("button", name="Watch it solve an outage").press("Enter")
+    sync_api.expect(start).to_be_hidden()
+    sync_api.expect(page.locator("#log")).to_be_focused()  # the button went away: focus must not drop to the page
+    sync_api.expect(page.locator("#status")).to_contain_text("Done.", timeout=REPLAY_TIMEOUT_MS)
+    context.close()
+
+
+def test_a_link_to_a_view_or_an_outage_skips_the_ways_to_start(page, errors):
+    page.goto(f"{URL}/console#evidence", wait_until="networkidle")
+    sync_api.expect(page.locator("#start")).to_be_hidden()
+    page.get_by_role("tab", name="LIVE").click()  # back on Live with nothing run yet, they are offered again
+    sync_api.expect(page.locator("#start")).to_be_visible()
+    assert errors == []
+
+
 def test_the_first_screen_button_hands_keyboard_focus_to_the_flight_log(page, errors):
     # the run clears the button away with the rest of the empty log; focus must not drop to the page
     page.goto(f"{URL}/console", wait_until="networkidle")

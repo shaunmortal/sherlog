@@ -86,8 +86,8 @@
   .hero { padding-top: 104px; }
   /* the sentence, the lede and both buttons fit the first screen on a laptop and on a phone */
   .hero-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: end; gap: 20px 4vw; margin-bottom: 28px; }
-  .hero-intro { margin: 0; max-width: 21ch; font: 400 clamp(26px, 2.9vw, 44px)/1.1 var(--sans); letter-spacing: -.025em; }
-  .hero-lede { margin: 0 0 20px; max-width: 52ch; font: 400 clamp(16px, 1.25vw, 19px)/1.5 var(--sans); color: var(--muted); }
+  .hero-intro { margin: 0; max-width: 17ch; font: 400 clamp(34px, 4.1vw, 64px)/1.04 var(--sans); letter-spacing: -.035em; }
+  .hero-lede { margin: 0 0 20px; max-width: 52ch; font: 400 clamp(17px, 1.45vw, 22px)/1.45 var(--sans); color: var(--muted); }
   @media (max-width: 860px) { .hero-head { grid-template-columns: minmax(0, 1fr); gap: 16px; } }
   @media (max-width: 400px) { .hero-act .pbtn { padding: 0 20px; gap: 10px; font-size: 13px; } }  /* both labels fit a 320px screen */
   @media (max-width: 760px) {
@@ -373,13 +373,12 @@
       <div class="hero-head">
         <h1 class="hero-intro" id="heroIntro">When an app breaks, Sherlog finds the culprit, and proves it by undoing it.</h1>
         <div class="hero-act">
-          <!-- the stakes: 1 - the z-score ranking's AC@1 in runs/real-benchmark/results.json (55 of 252 test cases) -->
-          <p class="hero-lede">Apps are made of small services that call each other. When one breaks, everything that depends on it turns red too, and the loudest is often only a victim: in 252 real outages, the most abnormal service was not the cause about 1 time in 5. Undo the wrong one and the outage goes on. Sherlog sends a Claude agent to find the one that broke, plain code checks its evidence, and then it rolls the answer back, now on a real running system too, to see whether the outage stops.</p>
+          <p class="hero-lede">Your payment app is down and forty services are red. Only one of them broke. Sherlog finds it, checks the evidence in code, then rolls it back to see if the outage stops.</p>
           <div class="ctas">
             <a class="pbtn dark" href="/console#replay/41"><span class="roll" data-text="Watch it solve an outage, 11 s"><span>Watch it solve an outage, 11 s</span></span><span class="dot"></span></a>
             <a class="pbtn light" href="/console#real"><span class="dot"></span><span class="roll" data-text="Break a real system"><span>Break a real system</span></span></a>
           </div>
-          <p class="fine hero-proof">On 252 real outages: the true cause ranked first in 92% with the AI, 83% with the same data and no AI · right in 97% of the answers it gave · $0.0024 an outage</p>
+          <p class="fine hero-proof">On 252 real outages, the true cause ranked first in 92%. The best published method we re-ran: 81%. Our own rule with no AI: 83%.</p>
           <p class="hero-alt"><a href="/console#replay/177">Or watch a confident wrong answer get caught <span aria-hidden="true">→</span></a></p>
         </div>
       </div>
@@ -412,7 +411,8 @@
       <p class="eyebrow"><span class="dot"></span><span class="num">01</span> The problem</p>
       <div class="head2">
         <h2>One broken service. A wall of red.</h2>
-        <p class="sub">A recorded outage from the simulated shop: the latency of all eleven services, up to the moment the alarm called the agent. Several look broken. Only one of them is. Which?</p>
+        <p class="sub">A recorded outage from the simulated shop: the latency of all eleven services, up to the moment the alarm called the agent. Several look broken. Only one of them is. Which? The loudest is often only a victim: in 252 real outages, the most abnormal service was not the cause about 1 time in 5.</p>
+        <!-- 1 - the z-score ranking's AC@1 in runs/real-benchmark/results.json (55 of 252 test cases) -->
       </div>
       <div class="cards" id="cards"></div>
       <div class="answer"><button type="button" class="pbtn light sm" id="revealBtn" hidden><span class="roll" data-text="Show me"><span>Show me</span></span><span class="dot"></span></button><span id="answerText" role="status"></span></div>
