@@ -23,6 +23,22 @@ def test_rolling_back_the_cause_clears_every_reading_and_rolling_back_a_victim_d
     assert any(r.startswith("payment ") for r in still)
 
 
+def test_a_harmless_anomaly_left_elsewhere_says_the_symptoms_stopped_but_never_clears():
+    # hard mode: the decoy (a batch job pinning a CPU) is still on after the cause is rolled back
+    before = sim.simulate("frontend", "latency", 2000, hard=True)
+    fixed = sim.simulate("frontend", "latency", 2000, hard=True, rolled_back="frontend")
+    still = fixcheck.still_abnormal(before, fixed)
+    assert still and all(r.startswith(f"{before.decoy} ") for r in still)
+    assert fixcheck.symptoms_stopped(before, still, "frontend")
+    wrong = fixcheck.still_abnormal(before, sim.simulate("frontend", "latency", 2000, hard=True, rolled_back=before.decoy))
+    assert not fixcheck.symptoms_stopped(before, wrong, before.decoy)  # the outage itself goes on
+    assert not fixcheck.symptoms_stopped(before, [], "frontend")  # nothing still abnormal is a clear, not "partly"
+    assert not fixcheck.symptoms_stopped(before, still, "nowhere")  # a service the incident never read
+    assert not fixcheck.symptoms_stopped(before, [f"{before.decoy} cpu_pct (no data now)"], "frontend")
+    healthy = sim.simulate(None, None, 2000)
+    assert not fixcheck.symptoms_stopped(healthy, still, "frontend")  # no latency or errors were ever hurt
+
+
 def test_the_demo_store_proves_a_rollback_by_replaying_its_outage():
     end = time.time()
     root = demoprom.truth(end)["root"]
@@ -65,7 +81,14 @@ def test_a_teams_own_store_is_read_again_and_judged_against_the_incidents_health
                                                  "method": "monitoring", "checked_at": 0}
     monkeypatch.setattr(connect, "safe_fetch", store(outage))  # the rollback changed nothing
     still = TestClient(app.app).post("/api/sources/verify-fix", json=body, headers=partner).json()
-    assert still["cleared"] is False and still["still_abnormal"]
+    assert still["cleared"] is False and still["still_abnormal"] and "partly" not in still
+    # today shows only a batch job's CPU on a service the outage never slowed: the symptoms stopped, not a clear
+    hurt = {r.split()[0] for r in fixcheck.still_abnormal(outage, outage) if r.split()[1] in fixcheck.REQUESTS}
+    batch = next(after for seed in range(2000, 2100) if (after := sim.simulate("cart", "cpu", seed, hard=True,
+                 rolled_back="cart")).decoy not in hurt | {body["rolled_back"]} and fixcheck.still_abnormal(outage, after))
+    monkeypatch.setattr(connect, "safe_fetch", store(batch))
+    partly = TestClient(app.app).post("/api/sources/verify-fix", json=body, headers=partner).json()
+    assert partly["cleared"] is False and partly["partly"] is True, partly
 
 
 def test_a_window_whose_first_minutes_were_already_broken_gives_no_baseline_to_judge_a_fix_by():

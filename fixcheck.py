@@ -33,3 +33,22 @@ def still_abnormal(before: sim.Incident, after: sim.Incident) -> list[str]:
             if (statistics.fmean(recent) - mean) / std >= investigate.EVIDENCE_Z:
                 out.append(f"{service} {metric}")
     return out
+
+
+REQUESTS = investigate.PROPAGATING  # a service's request readings: what its callers feel
+RESOURCES = ("cpu", "memory", "cpu_pct", "memory_mb")  # what may still be up when the symptoms stopped
+
+
+def symptoms_stopped(before: sim.Incident, still: list[str], service: str) -> bool:
+    """Whether the outage's symptoms stopped though readings are `still` abnormal after rolling back `service`: the
+    incident's own last minute had a latency or error rate abnormal; `service` is read and none of its readings is still
+    abnormal; and every reading still abnormal is the CPU or memory of another service that reports its latency or error
+    rate, neither abnormal in the incident's last minute: it slows nobody down (a batch job, a cache warm-up). Said as
+    such, never a clear. The Jira app's symptomsStopped, measured there in eval/fixcheck.mjs."""
+    if not still or service not in before.measured:
+        return False
+    hurt = {r.split()[0] for r in still_abnormal(before, before) if r.split()[1] in REQUESTS}
+    return bool(hurt) and all(
+        len(parts := r.split()) == 2 and parts[0] != service and parts[1] in RESOURCES and parts[0] not in hurt
+        and any(m in REQUESTS for m in before.measured[parts[0]])
+        for r in still)

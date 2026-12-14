@@ -1104,8 +1104,9 @@ class FixRequest(BaseModel):
 async def verify_fix(request: Request) -> dict:
     """After the team rolled back Sherlog's answer: has the outage stopped? A team's store is read twice, the
     incident's window for its healthy baseline and the last ten minutes now, and every reading's last minute is
-    compared with that baseline. Sherlog's demo store has no "now" of its own, so its hour's outage is replayed with
-    the service rolled back, the proof the lab uses. No AI is involved."""
+    compared with that baseline. `partly`: not cleared, but only another service's CPU or memory is still up, one that
+    slowed nobody down (fixcheck.symptoms_stopped). Sherlog's demo store has no "now" of its own, so its hour's outage
+    is replayed with the service rolled back, the proof the lab uses. No AI is involved."""
     body = await _read_capped(request, FixRequest)
     if _is_demo_store(body.source.url, request):
         now = time.time()
@@ -1125,7 +1126,9 @@ async def verify_fix(request: Request) -> dict:
                                  "there is no healthy baseline to judge the fix by. Investigate again with the time the "
                                  "incident started, then check the fix.")
     still = fixcheck.still_abnormal(before, byo.to_incident(byo.IncidentDoc.model_validate(after_doc)))
-    return {"cleared": not still, "still_abnormal": still, "demo": False, "method": "monitoring", "checked_at": now}
+    partly = {"partly": True} if fixcheck.symptoms_stopped(before, still, body.rolled_back) else {}
+    return {"cleared": not still, **partly, "still_abnormal": still, "demo": False, "method": "monitoring",
+            "checked_at": now}
 
 
 @app.post("/api/jobs/investigate-source", status_code=202)
