@@ -10,6 +10,8 @@ from dataclasses import dataclass
 
 from pydantic import BaseModel, ConfigDict, Field
 
+import shield
+
 MAX_ALERTS = 100
 
 
@@ -70,6 +72,8 @@ def slack_message(outage: Outage, verdict: dict | None, site: str, note: str | N
         if top:
             head += f"\nFirst suspect: {_code(top['service'])} ({round(100 * (top.get('confidence') or 0))}% sure)."
     blocks = [_section(f"*{title}*\n{head}")] + ([_section(proof)] if proof else [])
+    if verdict.get("tampering"):
+        blocks.append(_section(f":warning: *Possible tampering:* {shield.warning(verdict['tampering'])}"))
     if top and top.get("reason"):
         blocks.append(_section(f"_Why:_ {top['reason']}"))
     why_not = verdict.get("why_not") or {}

@@ -31,6 +31,7 @@ sys.path.insert(0, str(ROOT))
 import bench  # noqa: E402
 import byo  # noqa: E402
 import investigate  # noqa: E402
+import shield  # noqa: E402
 import sim  # noqa: E402
 
 RUNS = ROOT / "runs" / "real-benchmark"
@@ -89,7 +90,7 @@ def slim(case_id: str, method: str, inc: sim.Incident, events: list[dict], wall:
         "case_id": case_id, "method": method, "alarm": inc.alarm, "now": inc.now,
         "ranks": [c["service"] for c in causes if c["verified"]],  # scored: suspects the verifier accepted
         "submitted": [c["service"] for c in causes],
-        "answer": answer, "escalation": verdict["escalation"], "causes": causes,
+        "answer": answer, "escalation": verdict["escalation"], "causes": causes, "tampering": verdict.get("tampering"),
         "route": verdict.get("route") or [verdict.get("model")],
         "handoff": next((e["reason"] for e in events if e["type"] == "handoff"), None),
         "blast": blast and {k: blast[k] for k in ("abnormal", "explained", "unexplained", "better")},
@@ -150,12 +151,15 @@ def main() -> None:
                         "(sim.LOOKAHEAD_TICKS, 4 in the product)")
     parser.add_argument("--onset-guard", type=int, default=0, help="research variant: ticks before the stated "
                         "fault time kept out of the baseline (sim.ONSET_GUARD, 0 in the product)")
+    parser.add_argument("--no-shield", action="store_true", help="research variant: log lines written to steer "
+                        "the investigation are not removed (shield.ENABLED, on in the product)")
     parser.add_argument("--variant", default="", help="a name for documents converted differently (an ablation or "
                         "check): the records go to <method>-<variant>.jsonl")
     args = parser.parse_args()
     investigate.RESOURCE_CAUSES = args.resource_causes
     sim.SCALE_FLOOR = args.scale_floor
     sim.ONSET_GUARD = args.onset_guard
+    shield.ENABLED = not args.no_shield
     if args.lookahead is not None:
         sim.LOOKAHEAD_TICKS = args.lookahead
 

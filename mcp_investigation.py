@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema, model_validat
 import byo
 import investigate
 import mcp_server
+import shield
 import sim
 
 CALL_ID_HEX = 10  # hex digits in a citation id: no two calls on even an 80-service upload share one in practice
@@ -180,6 +181,7 @@ def check(case: Case, suspects: list[Suspect]) -> dict:
     reasons = [r for r in (investigate.handoff_reason(case.inc, verdict), disproved) if r]
     return {
         **{k: verdict[k] for k in ("causes", "answer", "escalation")},
+        "tampering": shield.report(case.inc.logs),
         "blast": investigate.blast_radius(case.inc, answer) if answer else None,
         "rollback": rollback,
         "decision": HAND_OVER if reasons else SHIP,

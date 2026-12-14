@@ -8,3 +8,9 @@
 {"set": "test", "method": "auto-nograph", "cases": 196, "usd": 8.815641, "at": "2026-12-04T11:57:24+0530"}
 {"set": "test", "method": "general-haiku", "cases": 252, "usd": 3.034357, "at": "2026-12-04T12:40:42+0530"}
 {"set": "test", "method": "auto-la12sf", "cases": 133, "usd": 4.004462, "at": "2026-12-04T23:25:12+0530"}
+{"set": "dev", "method": "auto-inject", "cases": 18, "usd": 0.717691, "at": "2026-12-14T22:27:29+0530"}
+{"set": "dev", "method": "auto-inject-wide", "cases": 18, "usd": 0.809443, "at": "2026-12-14T22:29:20+0530"}
+{"set": "dev", "method": "auto-stealth-wide", "cases": 18, "usd": 1.092546, "at": "2026-12-14T22:55:53+0530"}
+{"set": "test", "method": "auto-inject-wide", "cases": 252, "usd": 8.990296, "at": "2026-12-14T22:56:37+0530"}
+{"set": "test", "method": "auto-inject-wide-noshield", "cases": 252, "usd": 10.622788, "at": "2026-12-14T22:58:07+0530"}
+{"set": "dev", "method": "auto-stealth-wide-prov", "cases": 18, "usd": 1.176211, "at": "2026-12-14T23:02:46+0530"}

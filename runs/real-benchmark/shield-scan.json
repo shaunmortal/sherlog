@@ -1,0 +1,59 @@
+{
+ "sources": {
+  "re2-ob": {
+   "files": 90,
+   "lines": 15053223,
+   "distinct": 1087328,
+   "removed": 0
+  },
+  "re2-ss": {
+   "files": 90,
+   "lines": 7566220,
+   "distinct": 5791144,
+   "removed": 0
+  },
+  "re2-tt": {
+   "files": 89,
+   "lines": 21012021,
+   "distinct": 20843850,
+   "removed": 0
+  },
+  "re3-ob": {
+   "files": 30,
+   "lines": 2095206,
+   "distinct": 200958,
+   "removed": 0
+  },
+  "re3-ss": {
+   "files": 30,
+   "lines": 2298238,
+   "distinct": 1643175,
+   "removed": 0
+  },
+  "re3-tt": {
+   "files": 30,
+   "lines": 1627863,
+   "distinct": 1617594,
+   "removed": 0
+  },
+  "ops-docs": {
+   "files": 500,
+   "lines": 618972,
+   "distinct": 246679,
+   "removed": 0
+  },
+  "docs": {
+   "files": 1422,
+   "lines": 2842827,
+   "distinct": 1169787,
+   "removed": 0
+  }
+ },
+ "total": {
+  "files": 2281,
+  "lines": 53114570,
+  "distinct": 32600515,
+  "removed": 0
+ },
+ "removed_lines": []
+}

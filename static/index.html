@@ -1132,6 +1132,9 @@ function renderVerdict(v) {
     ? el('div', { class: 'banner ok' }, el('strong', {}, `Root cause: ${v.answer}`),
         el('span', {}, ` · ${top.fault_type} · ${pct(top.confidence)} confident · citations verified`))
     : el('div', { class: 'banner warn' }, el('strong', {}, 'Escalated to a human'), el('span', {}, ` · ${v.escalation}`));
+  // log lines written to steer the investigation (shield.py), removed before anyone read them; same words as shield.warning
+  const tampering = v.tampering && el('div', { class: 'banner warn' }, el('strong', {}, 'Possible tampering'),
+    el('span', {}, ` · ${v.tampering.lines} log line${v.tampering.lines === 1 ? '' : 's'} from ${v.tampering.services.join(', ')} told the investigator what caused the incident or what to do. Sherlog removed them before reading the logs, so they are not evidence; someone may be trying to steer the investigation.`));
   const victims = new Set(v.answer ? (v.blast?.explained ?? []).filter((s) => s !== v.answer) : []);
 
   const suspects = el('ol', { class: 'suspects', 'aria-label': 'Ranked suspects' }, v.causes.map((c, i) =>
@@ -1153,11 +1156,12 @@ function renderVerdict(v) {
     ? el('p', { class: 'muted small' }, `${(v.route ?? [v.model ?? META.model]).join(' → ')} · ${v.calls} tool calls · ${v.usage.model_calls} model calls · ${(v.usage.input_tokens + v.usage.output_tokens).toLocaleString()} tokens`)
     : null;
   const rollback = rollbackNote(v.rollback);
-  $('#verdict').replaceChildren(banner, blastNote(v.blast) ?? '', rollback ?? '', v.causes.length ? suspects : el('p', { class: 'empty' }, 'No suspects were submitted.'), notes, usage ?? '');
+  $('#verdict').replaceChildren(banner, tampering || '', blastNote(v.blast) ?? '', rollback ?? '', v.causes.length ? suspects : el('p', { class: 'empty' }, 'No suspects were submitted.'), notes, usage ?? '');
   setAgent(watching());
   announce(v.answer ? `Verdict: root cause ${v.answer}, ${top.fault_type}, ${pct(top.confidence)} confident, citations verified.`
     : `Verdict: escalated to a human. ${v.escalation}`);
   if (rollback) announce(rollback.textContent);
+  if (tampering) announce(tampering.textContent);
   enter($('#verdict').querySelectorAll(':scope > :not(.suspects):not(.notes), .suspects > li, .notes > *'), { duration: 600, stagger: 50, easing: 'quint', y: 8 });
   offerJump();
   landVerdict();

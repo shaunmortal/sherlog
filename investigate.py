@@ -13,6 +13,7 @@ from typing import Iterator
 
 import anthropic
 
+import shield
 import sim
 
 log = logging.getLogger("sherlog")
@@ -211,7 +212,7 @@ def _get_logs(inc: sim.Incident, args: dict) -> tuple[str, set[str]]:
     minutes = (inc.now + 1) * sim.TICK_SECONDS // 60
     head = f"{len(loud)} WARN/ERROR and {len(seen) - len(loud)} INFO lines in the last {minutes} min; newest {len(shown)}:"
     body = "\n".join(f"{_at(inc, line.tick)} {line.level} {line.text}" for line in shown) or "(no warnings or errors)"
-    counts = Counter(line.about for line in shown)
+    counts = Counter(line.about for line in shown if line.text != shield.MARK)  # a removed line is never evidence
     if inc.root is None and shown:  # uploaded text: fenced, so an instruction hidden in a log line reads as data
         body = f"{LOGS_FENCE[0]}\n{body}\n{LOGS_FENCE[1]}"
     return f"{head}\n{body}", {svc for svc, n in counts.items() if n >= EVIDENCE_LOG_LINES}
@@ -441,17 +442,19 @@ def investigate(inc: sim.Incident, client=None, tools: list[dict] = TOOLS, model
 
     `tools` limits what the agent may use (the benchmark's ablations); submit_ranking must be included.
     """
+    tampering = shield.report(inc.logs)  # lines written to steer the investigation, taken out before it began
     if inc.alarm is None:
         yield {"type": "error", "message": "No alarm fired, so there is nothing to investigate."}
-        yield build_verdict({}, {})
+        yield {**build_verdict({}, {}), "tampering": tampering}
         return
     try:
-        yield from _agent_loop(inc, client or anthropic.Anthropic(), tools, model)
+        for event in _agent_loop(inc, client or anthropic.Anthropic(), tools, model):
+            yield {**event, "tampering": tampering} if event["type"] == "verdict" else event
     except Exception as exc:  # last line of defence: the stream must always end with a verdict
         log.exception("investigation failed (root=%s fault=%s seed=%s)", inc.root, inc.fault, inc.seed)
         message = _api_error_message(exc)
         yield {"type": "error", "message": message}
-        yield {**build_verdict({}, {}), "escalation": f"investigation failed: {message}"}
+        yield {**build_verdict({}, {}), "escalation": f"investigation failed: {message}", "tampering": tampering}
 
 
 # --- one whole outage, as the console and the benchmark see it ------------------------------

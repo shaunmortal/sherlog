@@ -48,6 +48,7 @@ import mcp_investigation as inquiry
 import mcp_server
 import notify
 import reference
+import shield
 import sim
 from testbed import chaos as chaos_script
 from testbed.system import GRAPH as REAL_CALLS
@@ -789,6 +790,7 @@ def _incident_page(record: dict, given: str, saved: bool) -> str:
             f'content="width=device-width,initial-scale=1"><title>Sherlog · {esc(record["title"])}</title>'
             f'<link rel="stylesheet" href="/static/shared.css"></head><body><main id="main">'
             f'<h1>{esc(record["title"])}</h1><p>{head}</p>'
+            f'{"<p><b>Possible tampering:</b> " + esc(shield.warning(v["tampering"])) + "</p>" if v.get("tampering") else ""}'
             f'{"<p>" + esc((v.get("causes") or [{}])[0].get("reason", "")) + "</p>" if v.get("causes") else ""}'
             f'{"<h2>Why not the others</h2><ul>" + why + "</ul>" if why else ""}'
             f'{"<p>Saved.</p>" if saved else ""}{told}{form}</main></body></html>')

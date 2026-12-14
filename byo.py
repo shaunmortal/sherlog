@@ -16,6 +16,7 @@ from pydantic import (AfterValidator, BaseModel, ConfigDict, Field, FiniteFloat,
 from pydantic_core import InitErrorDetails, PydanticCustomError
 
 import investigate
+import shield
 import sim
 
 FORMAT = "sherlog-incident/1"
@@ -242,10 +243,21 @@ def _mention(words: tuple[str, ...]) -> re.Pattern:
     return re.compile(r"\b(" + "|".join(map(re.escape, sorted(words, key=len, reverse=True))) + r")\b")
 
 
-def about(writer: str, text: str, names: dict[str, str] = SHOP_NAMES) -> str:
+def about(writer: str, text: str, names: dict[str, str] = SHOP_NAMES, blameable: frozenset[str] | None = None) -> str:
     """The service a log line implicates: the first other service it names, as a whole word, case-sensitive, by
-    name or RPC; otherwise the service that wrote it. A caller's complaint about an RPC points at the callee."""
-    return next((names[word] for word in _mention(tuple(names)).findall(text) if names[word] != writer), writer)
+    name or RPC, and one the writer may blame (shield.blameable; any, when None); otherwise the service that wrote
+    it. A caller's complaint about an RPC points at the callee."""
+    return next((names[word] for word in _mention(tuple(names)).findall(text)
+                 if names[word] != writer and (blameable is None or names[word] in blameable)), writer)
+
+
+def _log_line(e, names: dict[str, str], blameable: dict[str, frozenset[str]] | None) -> sim.LogLine:
+    """A line as the investigation sees it. One written to steer the investigation (shield.py) keeps its place and
+    level, but its text is replaced and it implicates only the service that wrote it."""
+    if shield.reason(e.text):
+        return sim.LogLine(e.tick, e.service, e.level, shield.MARK, e.service)
+    return sim.LogLine(e.tick, e.service, e.level, e.text,
+                       about(e.service, e.text, names, None if blameable is None else blameable.get(e.service)))
 
 
 def to_incident(doc: IncidentDoc) -> sim.Incident:
@@ -254,8 +266,8 @@ def to_incident(doc: IncidentDoc) -> sim.Incident:
     calls = None if doc.calls is None else {s: tuple(c) for s, c in doc.calls.items()}
     names = SHOP_NAMES if calls is None else naming(tuple(calls), doc.rpc)
     series = {s: {m: tuple(v) for m, v in metrics.items()} for s, metrics in doc.series.items()}
-    logs = tuple(sim.LogLine(e.tick, e.service, e.level, e.text, about(e.service, e.text, names))
-                 for e in sorted(doc.logs, key=lambda e: e.tick))  # the log tool shows the newest lines last
+    blameable = shield.blameable(sim.CALLEES if calls is None else calls)
+    logs = tuple(_log_line(e, names, blameable) for e in sorted(doc.logs, key=lambda e: e.tick))  # newest last
     metrics = sim.METRICS if doc.metrics is None else tuple(doc.metrics)
     return sim.Incident(root=None, fault=None, seed=0, onset=-1, series=series, logs=logs, calls=calls,
                         metrics=metrics)
