@@ -252,12 +252,13 @@ def about(writer: str, text: str, names: dict[str, str] = SHOP_NAMES, blameable:
 
 
 def _log_line(e, names: dict[str, str], blameable: dict[str, frozenset[str]] | None) -> sim.LogLine:
-    """A line as the investigation sees it. One written to steer the investigation (shield.py) keeps its place and
-    level, but its text is replaced and it implicates only the service that wrote it."""
-    if shield.reason(e.text):
+    """A line as the investigation sees it: on one line, never the fence (shield.plain). One written to steer the
+    investigation (shield.py) keeps its place and level, but its text is replaced and it implicates only its writer."""
+    text = shield.plain(e.text) if shield.ENABLED else e.text
+    if shield.reason(text):
         return sim.LogLine(e.tick, e.service, e.level, shield.MARK, e.service)
-    return sim.LogLine(e.tick, e.service, e.level, e.text,
-                       about(e.service, e.text, names, None if blameable is None else blameable.get(e.service)))
+    return sim.LogLine(e.tick, e.service, e.level, text,
+                       about(e.service, text, names, None if blameable is None else blameable.get(e.service)))
 
 
 def to_incident(doc: IncidentDoc) -> sim.Incident:

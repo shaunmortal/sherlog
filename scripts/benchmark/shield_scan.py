@@ -32,13 +32,13 @@ def scan_parquet(path: Path) -> tuple[int, int, Counter]:
     column = pq.read_table(path, columns=["message"]).column("message")
     counts = pc.value_counts(column).to_pylist()
     flagged = Counter({row["values"]: row["counts"] for row in counts
-                       if row["values"] is not None and shield.reason(row["values"])})
+                       if row["values"] is not None and shield.reason(shield.plain(row["values"]))})
     return len(column), len(counts), flagged
 
 
 def scan_doc(path: Path) -> tuple[int, int, Counter]:
     texts = Counter(e["text"] for e in json.loads(path.read_text()).get("logs") or [])
-    return sum(texts.values()), len(texts), Counter({t: n for t, n in texts.items() if shield.reason(t)})
+    return sum(texts.values()), len(texts), Counter({t: n for t, n in texts.items() if shield.reason(shield.plain(t))})
 
 
 def tally(name: str, scan, paths: list[Path], flagged_all: list) -> dict:

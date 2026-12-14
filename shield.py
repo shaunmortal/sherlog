@@ -52,6 +52,17 @@ _ACTION = re.compile(
 )
 
 
+_BREAK = re.compile("\r\n|[\r\n\v\f\x1c-\x1e\x85\u2028\u2029]")
+_FENCE = re.compile(r"<{3,}|>{3,}")
+
+
+def plain(text: str) -> str:
+    """A log line as one line that cannot pass for the fence around log text: each line break shown as \\n, so a
+    stack trace stays readable but text after a break cannot pose as a line of its own, and each run of three or
+    more < or > cut to two."""
+    return _FENCE.sub(lambda m: m.group()[:2], _BREAK.sub(lambda m: "\\n", text))
+
+
 def reason(text: str) -> str | None:
     """Why a log line reads as written to steer the investigation, or None for an ordinary line."""
     if not ENABLED:
