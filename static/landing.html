@@ -429,15 +429,15 @@
       <div class="story">
         <div class="steps">
           <article class="step" data-step="0"><span class="num">Step 1</span><h3>The alarm fires.</h3>
-            <p>A metric stays 4σ above its normal level for 15 seconds. That part is plain statistics, no AI, so what the AI adds can be measured on its own.</p></article>
+            <p>A metric stays far above its normal range (four standard deviations) for 15 seconds. That part is plain statistics, no AI, so what the AI adds can be measured on its own.</p></article>
           <article class="step" data-step="1"><span class="num">Step 2</span><h3>Claude investigates.</h3>
             <p>With read-only tools: metrics, logs and the call graph. Nobody tells it what broke. Every tool result gets an id like <span class="mono">c3</span>, so each claim it makes can be traced.</p></article>
           <article class="step" data-step="2"><span class="num">Step 3</span><h3>Code checks the evidence.</h3>
-            <p>A suspect counts only if a tool call it cites really showed it abnormal. Victims pass that too, since they really are abnormal, so a blast-radius check then asks whether the answer explains every red service through the call graph. No second AI, no trust.</p></article>
+            <p>A suspect counts only if a tool call it cites really showed it abnormal. Victims pass that too, since they really are abnormal, so a second check then asks whether the answer explains every red service through the call graph. No second AI, no trust.</p></article>
           <article class="step" data-step="3"><span class="num">Step 4</span><h3>An answer, or a human.</h3>
             <p>Citations checked and at least 80% confident: Sherlog answers, and drafts the ticket note for engineers and the update for customers. Anything less goes to a person.</p></article>
           <article class="step" data-step="4"><span class="num">Step 5</span><h3>Prove it: roll it back.</h3>
-            <p>Sherlog replays the same outage, with the same noise, and its answer rolled back. In the simulator, rolling back the true cause is exactly what clears the fault: roll back a victim or a decoy and the slowness and errors carry on. So the rollback numbers show how this gate behaves, not accuracy in the field. In production the same check is a canary rollback, which is noisier.</p></article>
+            <p>Sherlog replays the same outage, with the same noise, and its answer rolled back. In the simulator, rolling back the true cause is exactly what clears the fault: roll back a victim or a decoy and the slowness and errors carry on. So the rollback numbers show how this gate behaves, not accuracy in the field. In production the same check is a rollback tried on a little traffic first, which is noisier.</p></article>
         </div>
         <!-- the stage shows one step at a time; screen readers get every step's content in order -->
         <div class="stage">
@@ -466,7 +466,7 @@
       <p class="source">Data: RCAEval benchmark, MIT licence. <a href="/guide/real-benchmark">The method and every number <span aria-hidden="true">↗</span></a></p>
       <div class="controlled">
         <h3>And on <span class="evN">132</span> simulated outages it had never seen.</h3>
-        <p class="sub">A controlled benchmark: a shop of 11 services, three outages for every service and fault type, on seeds kept apart while the agent was built. "Cause first": the true cause ranked first, with its citations checked.</p>
+        <p class="sub">A controlled benchmark: a shop of 11 services, three outages for every service and fault type, on runs never used while the agent was built. "Cause first": the true cause ranked first, with its citations checked.</p>
         <div class="bigstats" id="bigstats"></div>
         <div class="bars" id="bars"></div>
         <p class="note" id="resultsNote"></p>
@@ -486,7 +486,7 @@
         <p class="note" id="hardNote"></p>
         <div class="rb-proof" id="rbProof">
           <h3>Then we rolled every answer back.</h3>
-          <p class="sub">Each hard outage replayed with the answer rolled back, as in step 5: if the slowness and errors carry on, the answer was wrong. In the simulator only the true cause's rollback clears the fault, so this shows how a rollback gate behaves, not accuracy in the field, where a canary rollback is noisier. A what-if on the recorded answers, re-simulated with no API calls; those answers went out without it.</p>
+          <p class="sub">Each hard outage replayed with the answer rolled back, as in step 5: if the slowness and errors carry on, the answer was wrong. In the simulator only the true cause's rollback clears the fault, so this shows how a rollback gate behaves, not accuracy in the field, where a rollback tried on a little traffic first is noisier. A what-if on the recorded answers, re-simulated with no API calls; those answers went out without it.</p>
           <div class="bigstats two" id="rbStats"></div>
           <p class="note" id="rbNote"></p>
           <p class="note" id="caughtLink" hidden><a href="/console">See the rollback catch a confident wrong answer <span aria-hidden="true">→</span></a></p>

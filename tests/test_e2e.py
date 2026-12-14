@@ -72,7 +72,7 @@ def test_the_consoles_first_stat_is_the_real_outages_cause_first_share(page, err
     tile = page.locator(".stat").first
     sync_api.expect(tile.locator(".label")).to_have_text("Real outages · cause first")
     sync_api.expect(tile.locator(".big")).to_have_text(f"{round(real['methods']['auto']['AC@1'] * 100)}%")
-    sync_api.expect(tile.locator(".small")).to_contain_text(f"{real['cases']} held-out outages")
+    sync_api.expect(tile.locator(".small")).to_contain_text(f"{real['cases']} outages it was not tuned on")
     assert errors == []
 
 

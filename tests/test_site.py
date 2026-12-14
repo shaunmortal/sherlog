@@ -341,7 +341,7 @@ def test_the_console_starts_with_the_text_it_shows_once_loaded():
     real = meta["real_benchmark"]
     first = {k: f"{math.floor(m['AC@1'] * 100 + 0.5)}%" for k, m in real["methods"].items()}  # JS Math.round
     vs, agent = real["auto_vs"]["mmnsigma"], real["agent"]
-    assert (f'id="statReal">{first["auto"]}</div><div class="small" id="statRealSub">{real["cases"]} held-out outages<br>'
+    assert (f'id="statReal">{first["auto"]}</div><div class="small" id="statRealSub">{real["cases"]} outages it was not tuned on<br>'
             f'on {real["system_count"]} real systems<br>no AI, same data: {first["graph"]}</div>') in page
     assert (f'id="statPublished">{first["mmnsigma"]}</div><div class="small" id="statPublishedSub">the best of six we re-ran<br>'
             f'case by case, Sherlog<br>leads {vs["only_first_right"]} to {vs["only_second_right"]}</div>') in page
