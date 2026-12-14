@@ -1,0 +1,21 @@
+# Sherlog's additions to the demo's collector: every 5 s, a call graph from the traces, everything into Prometheus.
+receivers:
+  docker_stats:
+    collection_interval: 5s
+connectors:
+  span_metrics:
+    metrics_flush_interval: 5s
+  servicegraph:
+    metrics_flush_interval: 5s
+exporters:
+  otlp_http/prometheus:
+    endpoint: "http://prometheus:9090/api/v1/otlp"
+    tls:
+      insecure: true
+service:
+  pipelines:
+    traces:
+      exporters: [debug, span_metrics, servicegraph]
+    metrics:
+      receivers: [docker_stats, http_check/frontend-proxy, host_metrics, nginx, otlp, redis, postgresql, prometheus/ad, span_metrics, servicegraph]
+      exporters: [debug, otlp_http/prometheus]

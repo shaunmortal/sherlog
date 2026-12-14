@@ -1,0 +1,25 @@
+services:
+  otel-collector:
+    command:
+      - --config=/etc/otelcol-config.yml
+      - --config=/etc/otelcol-config-extras.yml
+      - --config=/etc/otelcol-sherlog.yml
+      - --feature-gates=service.profilesSupport
+    volumes:
+      - ${SHERLOG_OTEL_DIR:?path to scripts/otel-demo}/otelcol-sherlog.yml:/etc/otelcol-sherlog.yml:ro
+  prometheus:
+    image: quay.io/prometheus/prometheus:v3.16.0
+    container_name: prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=2d
+      - --web.enable-otlp-receiver
+    volumes:
+      - ${SHERLOG_OTEL_DIR:?path to scripts/otel-demo}/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+    deploy:
+      resources:
+        limits:
+          memory: 400M

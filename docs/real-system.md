@@ -221,7 +221,8 @@ time. The samples became `query_range` answers (step 5 s) for these queries:
 (`runs/real/prom/prom-n00/`: the answers, `calls.json`, `incident.json`, and the collector's `collector.json`
 beside it). The server accepted it, and the checks and the agent ran on it as on every other outage.
 
-**What was not done.** No Prometheus server ran: none is installed on this laptop, and it has no container runtime. So
+**What was not done.** No Prometheus server ran: none was installed on this laptop then, and it had no container
+runtime (the [OpenTelemetry Demo](#a-system-we-did-not-build-the-opentelemetry-demo-15-december-2026) below reads a real one). So
 Prometheus never evaluated those queries; `testbed/prom.py` computes what they return, as `irate` does, from
 each sample and the one before it, in about 20 lines. Prometheus's own lookback, staleness handling and
 `rate` extrapolation were not exercised. The `service` label comes from the scraper, as a scrape job's target
@@ -235,3 +236,54 @@ fault, because each scrape runs a moment after the collector's reading. Both doc
 results: the alarm at tick 85, the z-score ranking blaming orders (a caller, wrong), the call-graph rule
 naming store (right). On the Prometheus document alone, auto (Haiku, 85% confident) and Opus (88%) both named
 store, verified, for $0.055 in all.
+
+## A system we did not build: the OpenTelemetry Demo (15 December 2026)
+
+Everything above runs on services we wrote. The [OpenTelemetry Demo](https://github.com/open-telemetry/opentelemetry-demo)
+is a shop the OpenTelemetry project maintains as its reference system: about twenty services in a dozen languages,
+its own load generator, and its own way to break things, feature flags read by the services' code. We ran it
+unchanged (commit `f9caaaf`, images 3.2.0) in Docker on this laptop (a 4-CPU, 5 GB VM), at its default load of
+5 simulated users, and read it through a real Prometheus.
+
+**What was added, and only that** (`scripts/otel-demo/`). The demo's collector gets two of its own connectors, span
+metrics and the service graph, flushed every 5 s, and Docker stats every 5 s, all sent to Prometheus v3.16.0.
+Sherlog reads Prometheus through `connect.py`, the path a team's own Prometheus takes (`SHERLOG_PROM_*`), with four
+PromQL queries: latency and error rate from each service's server spans, CPU and memory from its container. The
+call graph comes from the traces' service graph. The 13 services are the shop's own, each in a container of its
+name. There are no logs. A service that saw no call in a 5 s step keeps its last value for up to 5 minutes, since
+email and payment serve a call about every 20 s at this load.
+
+**The outages.** Eight flags, each breaking one service: `adFailure`, `adHighCpu`, `adManualGc`, `cartFailure`
+(50%), `paymentFailure` (50%), `emailMemoryLeak` (100x), `recommendationCacheFailure` and `intlShippingSlowdown`
+(5 s). The truth is the service whose code reads the flag. Each flag went on after 9 healthy minutes, stayed on 3
+minutes (4 for the two leaks) and went off; a leaking service was restarted. `productCatalogFailure` is left out:
+its targeting rule turns it off for every product until the rule itself is edited. `otel_run.py` drives a flag
+through flagd and checks that flagd took it (`queue.sh`, `runs/otel-demo/`).
+
+**Two readings of the same outages.** Read as the 10 minutes ending when the flag went off, the fault begins 7
+minutes in, and in 3 of 8 the alarm fired on noise before it: the laptop was also running a log scan on all 8 of
+its cores. So each outage was read again as the 10 minutes from 5 minutes before the flag went on, which is what
+an upload's alarm assumes: the first 5 minutes are normal. Both sets are in `runs/otel-demo/`.
+
+| Right first, 8 outages | Ending at the mend | From 5 min before the fault |
+|---|---:|---:|
+| No-AI: z-score ranking | 2 | 4 |
+| No-AI: robust z-score ranking | 1 | 3 |
+| No-AI: call-graph rule | 2 | 4 |
+| Sherlog auto (Haiku first, Opus if its answer does not stand) | not run | 4 right, 3 wrong, 1 handed over |
+
+The agent ran once, on the second set, for $0.27 in all (median $0.027, Opus on 4 of 8), 7 to 38 s each
+(`at-onset/live-auto.jsonl`). It was not ahead of the no-AI rules: all three named the four ad and cart faults.
+The four misses are faults that had not shown yet. Sherlog investigates 20 s after its alarm. In the three wrong
+answers the alarm came from another service's noise, and by then that service was the only abnormal one:
+- **`paymentFailure`:** payment saw almost no calls; shipping's latency set the alarm off.
+- **`emailMemoryLeak`:** email's own spans stayed normal while checkout, which calls it, slowed.
+- **`intlShippingSlowdown`:** only international orders slow down, and few came; quote's memory set the alarm off.
+
+The recommendation leak grows over minutes. The agent's suspects failed verification there, and it handed the
+case to a person.
+
+What this shows: Sherlog reads a real Prometheus and a third-party call graph through its product path, without
+changes. On faults that show within a minute it names them, as the rules do. On a lightly loaded shop, slow faults
+and rarely called services are beyond what a 20-second look can see, and the agent then answers wrongly when noise
+leaves one other service abnormal. No rollback was tested here: the demo's flags are the only way to mend it.

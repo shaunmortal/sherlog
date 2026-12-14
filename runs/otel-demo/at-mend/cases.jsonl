@@ -1,0 +1,8 @@
+{"case_id": "paymentFailure-0335", "flag": "paymentFailure", "variant": "50%", "truth": "payment", "fault_start": 1797285942.1, "end": 1797286122.1, "fault_ticks": 36}
+{"case_id": "adHighCpu-0348", "flag": "adHighCpu", "variant": "on", "truth": "ad", "fault_start": 1797286698.0, "end": 1797286878.0, "fault_ticks": 36}
+{"case_id": "cartFailure-0400", "flag": "cartFailure", "variant": "50%", "truth": "cart", "fault_start": 1797287453.7, "end": 1797287633.7, "fault_ticks": 36}
+{"case_id": "emailMemoryLeak-0413", "flag": "emailMemoryLeak", "variant": "100x", "truth": "email", "fault_start": 1797288208.3, "end": 1797288448.4, "fault_ticks": 48}
+{"case_id": "recommendationCacheFailure-0436", "flag": "recommendationCacheFailure", "variant": "on", "truth": "recommendation", "fault_start": 1797289612.4, "end": 1797289852.5, "fault_ticks": 48}
+{"case_id": "adFailure-0450", "flag": "adFailure", "variant": "on", "truth": "ad", "fault_start": 1797290430.0, "end": 1797290610.1, "fault_ticks": 36}
+{"case_id": "intlShippingSlowdown-0503", "flag": "intlShippingSlowdown", "variant": "5sec", "truth": "shipping", "fault_start": 1797291186.2, "end": 1797291366.2, "fault_ticks": 36}
+{"case_id": "adManualGc-0515", "flag": "adManualGc", "variant": "on", "truth": "ad", "fault_start": 1797291941.9, "end": 1797292121.9, "fault_ticks": 36}
