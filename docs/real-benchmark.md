@@ -44,7 +44,8 @@ AC@k: the root-cause service is among the method's first k. Avg@5: the mean of A
   those 38 its top verified suspect was in fact the cause.
 - **Cost: $8.01 for all 252 cases, $0.032 a case on average, $0.0024 at the median.** Claude Haiku 5.5's answer
   stood in 189 cases; Claude Opus 5.5 took over in 63 (43 of them on system C). The live runs of this whole
-  evaluation, dev set and Opus included, metered $9.70 against a $10 cap.
+  evaluation, dev set and Opus included, metered $9.70 against a $10 cap. `results.json`'s `metered_spend_usd` ($58.81)
+  is every live run on this suite since: the reruns, ablations and injection tests below as well.
 - **Claude Opus 5.5 alone ran on only 14 test cases**, the most the cap left room for, in a seeded random order:
   12 of 14 first, too few to compare with anything (its paired tests are in `results.json`).
 - BARO's first suspect is a datastore's disk-I/O metric in 149 of the 252 test cases, so its AC@1 is low; its
@@ -344,7 +345,8 @@ change to the agent or its runner in between.
 - **It answered 57 of the 81 on its own, 54 of them right (95%).** The other 24 went to a human; in 10 of those
   24 its top verified suspect was in fact the cause.
 - **Cost: $5.69 for the 81 cases, a median of $0.061**, with Claude Opus 5.5 taking over in 47 of 81. All RE3
-  live runs, dev set included, metered $5.97: $4.75 under the first $5 cap and $1.23 for the last 10 cases.
+  live runs, dev set included, metered $5.97: $4.75 under the first $5 cap and $1.23 for the last 10 cases (later
+  reruns bring the suite's `metered_spend_usd` to $10.27).
 
 **System C (68 services), and where the next gain is.** In none of system C's 27 test cases did the faulty service's own latency or error
 rate stay abnormal in the window the agent sees (on system A in 11 of 27, on B in 18). On system C only a few
