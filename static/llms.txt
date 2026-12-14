@@ -42,7 +42,7 @@ Each page is the repository's markdown (docs/*.md, and the README's "How it work
 - Claude Code: `claude mcp add --transport http sherlog https://sherlog-jade.vercel.app/mcp`
 - Investigate an outage with your own model, checked by Sherlog's code: pass the same `incident` (`{"recorded": 41}`, `{"sample": "shop"}`, `{"sample": "custom"}` or `{"document": ...}`) to `top_anomalies`, `get_metric`, `get_logs` and `get_dependencies` (each result starts with a citation id, a hash of the call, so no state is kept), then `check_answer` (re-runs every cited call, verifies each suspect, applies the 80% confidence rule, the blast radius and, for simulated outages, the rollback replay, and says ship or hand to a human) and `reveal_truth` (a recorded outage's real cause, to score the run). The prompt `investigate_outage` (argument `outage`: a recorded number, `shop` or `custom`) gives the steps; in Claude Code, `/mcp__sherlog__investigate_outage 41`.
 - Other tools, all free and read-only, none calling Claude: `list_recorded_outages` (the recorded investigations, numbered), `get_recorded_verdict` (one investigation: tool calls, verdict, citation checks, blast radius, rollback, truth), `triage_incident` (the no-AI checks on a sherlog-incident/1 document), `sample_incident` (a sample document, shop or custom call graph), `benchmark_summary` (the real outages first, then the controlled benchmark, with their caveats)
-- [docs/mcp.md](https://github.com/shaunmortal/sherlog/blob/main/docs/mcp.md): how to connect, each tool with an example call and answer
+- [MCP connector](https://sherlog-jade.vercel.app/guide/mcp): how to connect, each tool with an example call and answer
 
 ## HTTP API
 
@@ -78,13 +78,9 @@ Each page is the repository's markdown (docs/*.md, and the README's "How it work
 ## Upload format
 
 - `sherlog-incident/1`: 10 minutes at one reading every 5 s (120 ticks) of `latency_ms`, `error_rate`, `cpu_pct` and `memory_mb` for every service, optional log lines, and an optional call graph in `calls` (2 to 80 services under their own names; without it, the shop's 11), and optional own metric names in `metrics` (then each service reports one or more of them). Bodies over 2 MB get a 413; a bad document gets a 422 naming the field.
-- [docs/bring-your-own.md](https://github.com/shaunmortal/sherlog/blob/main/docs/bring-your-own.md): the format, its checks and limits, and a converter for metric range-query exports
+- [Bring your own outage](https://sherlog-jade.vercel.app/guide/bring-your-own): the format, its checks and limits, and a converter for metric range-query exports
 
-## Code and evidence
+## Evidence
 
-- [Repository](https://github.com/shaunmortal/sherlog): Python and FastAPI, MIT License
-- [README](https://github.com/shaunmortal/sherlog#readme): how it works and every results table
-- [docs/real-benchmark.md](https://github.com/shaunmortal/sherlog/blob/main/docs/real-benchmark.md): the real outages: the protocol and every table
-- [runs/real-benchmark/results.json](https://github.com/shaunmortal/sherlog/blob/main/runs/real-benchmark/results.json): every real-outage number, recomputed from the run records by `python scripts/benchmark/report.py` with no API calls
-- [runs/evidence.json](https://github.com/shaunmortal/sherlog/blob/main/runs/evidence.json): every controlled-benchmark number, recomputed from the recorded runs by `python bench.py --report` with no API calls
-- [runs/](https://github.com/shaunmortal/sherlog/tree/main/runs): every recorded investigation, with each tool call and the model's reasoning
+- Every recorded investigation, with each tool call and the model's reasoning: `GET /api/replays` and `GET /api/replays/{number}` above, or Replay in the [Console](https://sherlog-jade.vercel.app/console)
+- Every number is recomputed from the run records with no API calls; the tables are on [Real outages](https://sherlog-jade.vercel.app/guide/real-benchmark), [Real companies' data](https://sherlog-jade.vercel.app/guide/real-company-data) and [Controlled benchmark](https://sherlog-jade.vercel.app/guide/controlled-benchmark)

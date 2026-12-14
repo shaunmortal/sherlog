@@ -349,6 +349,13 @@ def test_the_console_starts_with_the_text_it_shows_once_loaded():
             f'${agent["cost_usd_total"]:.2f} for all {real["cases"]}</div>') in page
     assert (f'id="statNote">{real["systems"][0].upper()}{real["systems"][1:]}; every method ran on the same cases. '
             'Details and the simulated benchmark under Evidence.</p>') in page
+    # the replay count, as loadReplays writes it from /api/replays
+    rows = client.get("/api/replays").json()
+    caught = [r for r in rows if r["caught"]]
+    models = " and ".join(dict.fromkeys(m for r in caught for m in ("Opus", "Sonnet", "Haiku") if m.lower() in r["model"]))
+    assert (f'id="replayCount">{sum(not r["hard"] for r in rows)} normal and '
+            f'{sum(r["hard"] and not r["caught"] for r in rows)} hard-mode investigations, '
+            f'plus {len(caught)} wrong answers by {models},</span>') in page
     # the default picks, as the console describes them: the latency fault and the auto investigator
     fault = meta["faults"][re.search(r"let pick = \{ service: '\w+', fault: '(\w+)'", page).group(1)]
     assert f'id="faultDesc">{fault[0].upper()}{fault[1:]}.</p>' in page

@@ -13,7 +13,6 @@ import guide
 client = TestClient(app.app)
 SITE = "https://sherlog-jade.vercel.app"
 BROWSER = {"accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"}
-REPO = "https://github.com/shaunmortal/sherlog"
 DOCS = {doc.source: f"/guide/{doc.slug}" for doc in guide.DOCS if not doc.section}
 PATHS = ["/guide", *(f"/guide/{doc.slug}" for doc in guide.DOCS)]
 
@@ -58,19 +57,21 @@ def test_a_nul_character_in_a_doc_cannot_forge_a_placeholder():
     assert render("a \x000\x00 b `c`") == "<p>a 0 b <code>c</code></p>"
 
 
-# --- links: between docs to /guide, other repository files to the repository -------------------------------------
+# --- links: between docs to /guide; other repository files (a private repository) get none ----------------------
 
 @pytest.mark.parametrize("url, href", [
     ("mcp.md", "/guide/mcp"),
     ("bring-your-own.md#the-format", "/guide/bring-your-own#the-format"),
     ("#the-format", "#the-format"),
-    ("../runs/evidence.json", f"{REPO}/blob/main/runs/evidence.json"),
-    ("../runs", f"{REPO}/tree/main/runs"),
-    ("../scripts/claude_over_mcp.py", f"{REPO}/blob/main/scripts/claude_over_mcp.py"),
     ("https://sherlog-jade.vercel.app/console", "https://sherlog-jade.vercel.app/console"),
 ])
 def test_links_are_rewritten_for_the_site(url, href):
     assert f'<a href="{href}">x</a>' in render(f"[x]({url})")
+
+
+@pytest.mark.parametrize("url", ["../runs/evidence.json", "../runs", "../scripts/claude_over_mcp.py", "../README.md"])
+def test_a_repository_file_is_named_without_a_link_that_would_404(url):
+    assert render(f"[x]({url})") == "<p>x</p>"
 
 
 def test_the_readme_s_links_resolve_from_the_repository_root():
@@ -105,10 +106,10 @@ def test_code_blocks_are_escaped_labelled_and_focusable_for_scrolling():
     assert html.endswith("<p>after</p>")
 
 
-def test_a_mermaid_diagram_shows_as_its_source_with_a_link_to_the_drawn_one():
-    html = guide.Renderer("docs/x.md", DOCS, f"{REPO}/blob/main/docs/x.md").render("```mermaid\nA --> B\n```")
+def test_a_mermaid_diagram_shows_as_its_source():
+    html = guide.Renderer("docs/x.md", DOCS).render("```mermaid\nA --> B\n```")
     assert '<code class="language-mermaid">A --&gt; B</code>' in html
-    assert f'<figcaption>Diagram source, in Mermaid notation. <a href="{REPO}/blob/main/docs/x.md">' in html
+    assert "<figcaption>Diagram source, in Mermaid notation.</figcaption>" in html
 
 
 def test_headings_get_github_ids_and_a_link_to_themselves():
@@ -162,13 +163,13 @@ def test_a_docs_page_names_its_source_and_marks_itself_in_the_page_list():
     page = client.get("/guide/mcp").text
     assert "<title>Use Sherlog from Claude: the MCP connector · Sherlog docs</title>" in page
     assert '<a href="/guide/mcp" aria-current="page">MCP connector</a><ul><li><a href="#connect">Connect</a>' in page
-    assert f'<a href="{REPO}/blob/main/docs/mcp.md"><code>docs/mcp.md</code></a> in the repository' in page
+    assert "This page is <code>docs/mcp.md</code> in the repository" in page and "github.com" not in page
 
 
 def test_the_readme_section_page_leaves_out_the_raw_html_screenshot():
     page = client.get("/guide/how-it-works").text
     assert "<h1" in page and "Detect.</strong>" in page and "&lt;p align" not in page and "<hr>" not in page
-    assert f'<a href="{REPO}/blob/main/README.md#how-it-works"><code>README.md</code></a>' in page
+    assert "<code>README.md</code> in the repository" in page
 
 
 @pytest.mark.parametrize("path, headers, json", [("/guide/no-such-page", BROWSER, False),

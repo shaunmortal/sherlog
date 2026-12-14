@@ -15,7 +15,6 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 ROOT = Path(__file__).parent
-REPO = "https://github.com/shaunmortal/sherlog"
 MARKERS = ("<!-- title -->", "<!-- description -->", "<!-- nav -->", "<!-- article -->")  # template slots
 
 
@@ -85,17 +84,16 @@ ALIGN = {"right": ' class="right"', "center": ' class="center"', "": ""}
 class Renderer:
     """One markdown file to HTML. `docs` maps each rendered file's path to its page, for rewriting links."""
 
-    def __init__(self, source: str, docs: dict[str, str], original: str = ""):
+    def __init__(self, source: str, docs: dict[str, str]):
         self.source, self.docs = source, docs
-        self.original = original or f"{REPO}/blob/main/{source}"  # the page as the repository shows it
         self.headings: list[tuple[int, str, str]] = []  # level, id, inline HTML: for the page list
         self._ids = {"main": 1}  # ids already taken: the page's <main>, the skip link's target
 
     # --- inline ----------------------------------------------------------------------------------------------------
 
     def href(self, url: str) -> str | None:
-        """Where a link goes on the site: anchors and web links as they are, a rendered doc to its page, any other
-        repository file to the repository. Other schemes (javascript: and the like) get no link."""
+        """Where a link goes on the site: anchors and web links as they are, a rendered doc to its page. Any other
+        repository file gets no link (the repository is private), nor do other schemes (javascript: and the like)."""
         scheme = urlsplit(url).scheme
         if url.startswith("#") or scheme in ("http", "https", "mailto"):
             return url
@@ -104,12 +102,7 @@ class Renderer:
         path, _, fragment = url.partition("#")
         target = posixpath.normpath(posixpath.join(posixpath.dirname(self.source), path))
         anchor = f"#{fragment}" if fragment else ""
-        if target in self.docs:
-            return f"{self.docs[target]}{anchor}"
-        if target.startswith(".."):
-            return REPO
-        kind = "tree" if (ROOT / target).is_dir() else "blob"
-        return f"{REPO}/{kind}/main/{target}{anchor}"
+        return f"{self.docs[target]}{anchor}" if target in self.docs else None
 
     def inline(self, text: str) -> str:
         """Code spans, escapes and links set aside first, so nothing inside them is read as markup; the rest escaped."""
@@ -201,9 +194,8 @@ class Renderer:
         code = escape("\n".join(body))
         cls = f' class="language-{lang}"' if lang else ""
         block = f'<pre tabindex="0"><code{cls}>{code}</code></pre>'
-        if lang == "mermaid":  # shown as its source: the repository's copy of the page draws it
-            note = (f'Diagram source, in Mermaid notation. <a href="{escape(self.original)}">The repository\'s copy '
-                    "of this page</a> draws it.")
+        if lang == "mermaid":  # shown as its source
+            note = "Diagram source, in Mermaid notation."
             block = f'<figure class="diagram">{block}<figcaption>{note}</figcaption></figure>'
         return block, i + 1
 
@@ -346,13 +338,12 @@ def _fill(template: str, title: str, description: str, nav: str, article: str) -
 
 
 def _page(doc: Doc, template: str, docs: dict[str, str]) -> str:
-    original = f"{REPO}/blob/main/{doc.source}{f'#{_slug(doc.section)}' if doc.section else ''}"
-    renderer = Renderer(doc.source, docs, original)
+    renderer = Renderer(doc.source, docs)
     html = renderer.render(markdown(doc))
     title = _text(next(h for level, _, h in renderer.headings if level == 1))
     where = f"the “{doc.section}” section of " if doc.section else ""
-    source = (f'<p class="source">This page is {where}<a href="{original}"><code>{doc.source}</code></a> in the '
-              "repository, rendered by this server.</p>")
+    source = (f'<p class="source">This page is {where}<code>{doc.source}</code> in the repository, rendered by this '
+              "server.</p>")
     return _fill(template, f"{title} · Sherlog docs", doc.summary, _nav(doc.slug, renderer.headings),
                  f"{html}\n{source}")
 
@@ -367,8 +358,7 @@ def _index(template: str) -> str:
         '<h2 id="more">More</h2><ul>'
         '<li><a href="/reference">API reference</a>: every route, built from the server\'s own schema.</li>'
         '<li><a href="/docs">Swagger UI</a>: try each route in the browser.</li>'
-        '<li><a href="/llms.txt">llms.txt</a>: a map of Sherlog for AI tools.</li>'
-        f'<li><a href="{REPO}">The code</a>: Python, MIT licence; the README has every results table.</li></ul>')
+        '<li><a href="/llms.txt">llms.txt</a>: a map of Sherlog for AI tools.</li></ul>')
     return _fill(template, "Sherlog docs", "How Sherlog works, its benchmarks on real and simulated outages, the MCP "
                  "connector, the upload format and how every run is reproduced.", _nav("", []), article)
 

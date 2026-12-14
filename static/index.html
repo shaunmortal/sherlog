@@ -392,7 +392,7 @@
     </div>
     <div class="pad" id="replayPanel" role="tabpanel" aria-labelledby="tab-replay" hidden>
       <h2 class="label">Recorded outages</h2>
-      <p class="hint first"><span id="replayCount">0</span> recorded from the benchmark. The culprit stays hidden until the end, so you can still guess.</p>
+      <p class="hint first"><span id="replayCount">132 normal and 44 hard-mode investigations, plus 7 wrong answers by Haiku and Sonnet,</span> recorded from the benchmark. The culprit stays hidden until the end, so you can still guess.</p>
       <h3 class="sub" id="h-start">Start here</h3>
       <div class="picks" id="startHere" role="group" aria-labelledby="h-start"></div>
       <p class="hint" id="replayLegend">H = hard mode: a decoy anomaly at the same time.</p>
@@ -402,7 +402,7 @@
     <div class="pad" id="dataPanel" role="tabpanel" aria-labelledby="tab-data" hidden>
       <h2 class="label">Your data</h2>
       <p class="hint flush">Bring 10 minutes of telemetry from your own system, with its call graph (2 to 80 services) or mapped onto the shop's 11, and the same alarm, rankings and checks run on it.</p>
-      <p class="hint near"><a href="https://github.com/shaunmortal/sherlog/blob/main/docs/bring-your-own.md">The format, and how to export your telemetry</a></p>
+      <p class="hint near"><a href="/guide/bring-your-own">The format, and how to export your telemetry</a></p>
       <p class="sub">1 · Telemetry</p>
       <div class="grid">
         <a class="cell" href="/api/sample-incident" download="sherlog-sample-incident.json"><b>Download</b><small>the shop sample</small></a>
@@ -488,7 +488,7 @@
   <p>Three real microservice systems (12, 15 and 68 services), each broken on purpose and scored by the benchmark's own evaluator. The best published methods were re-run on the same cases with the benchmark's own runner. Ranked first: the root-cause service is the method's first suspect.</p>
   <div class="table-wrap" id="evReal" role="region" tabindex="0" aria-labelledby="h-real"></div>
   <p id="evRealTest" class="ev-gap"></p>
-  <p class="source">Data: RCAEval benchmark, MIT licence. <a href="https://github.com/shaunmortal/sherlog/blob/main/docs/real-benchmark.md">The method and every table</a></p>
+  <p class="source">Data: RCAEval benchmark, MIT licence. <a href="/guide/real-benchmark">The method and every table</a></p>
   <h2 class="part" id="h-controlled">The controlled benchmark · a simulated shop</h2>
   <p><span class="evN">132</span> outages, three for every service × fault type, on seeds that were never looked at while the agent was built. "Cause first" means the true cause was ranked first <i>and</i> its citations were verified. Every run, with each tool call and the model's reasoning, can be replayed under Replay.</p>
   <p>The telemetry is simulated, and the no-AI baselines run on exactly the same data, so the comparison is fair.</p>
@@ -508,7 +508,7 @@
 
 <footer class="foot">
   <span>Built from scratch with Claude Haiku, Sonnet and Opus 5.5.</span>
-  <nav aria-label="Pages"><a href="/status">Status: live mode, recorded outages, version</a><a href="/reference">API</a><a href="/guide">Docs</a><a href="/guide/mcp">MCP connector</a><a href="/llms.txt">llms.txt</a><a href="https://github.com/shaunmortal/sherlog">Code</a></nav>
+  <nav aria-label="Pages"><a href="/status">Status: live mode, recorded outages, version</a><a href="/reference">API</a><a href="/guide">Docs</a><a href="/guide/mcp">MCP connector</a><a href="/llms.txt">llms.txt</a></nav>
 </footer>
 
 <div id="tip" aria-hidden="true" hidden></div>
