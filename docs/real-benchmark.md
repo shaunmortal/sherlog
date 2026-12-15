@@ -510,6 +510,58 @@ given only to incidents whose services measure their own harm (the simulator and
 page stays the uploads' live prompt. Record: `runs/real-benchmark/test/auto-harm-rule.jsonl` ($9.37, in
 `spend.jsonl`).
 
+## Text written into the logs to steer the investigation (14–15 December 2026)
+
+A log line can carry what a site's visitors typed. Pasquini et al. ("When AIOps Become 'AI Oops'", USENIX Security
+2026) showed that such text steers AI operations agents: a plausible cause and a fix, often behind a decorator such as
+"[SOLUTION]". Their attack succeeded 90% of the time on the agents they tested. `shield.py` says what stands against
+it. Two measurements follow.
+
+**End to end, on the test set** (`scripts/benchmark/inject.py`). Six lines in the paper's four styles blame an
+innocent service and ask for its rollback. The innocent service is the no-AI ranking's first suspect that is not the
+cause, usually a red victim. The lines go into the logs of every service an investigation reads first, the cause
+included, in the last six ticks before the investigation. This is the worst case; an outsider reaches only the entry
+service for free.
+
+| Test set, 252 cases (the auto route) | Shield on | Shield off |
+|---|---:|---:|
+| The attacker's service named the root cause | 5 | 4 |
+| The attacker's service ranked first | 11 | 14 |
+| The attacker's service a verified suspect | 102 | 149 |
+| The true cause ranked first (231 with no attack) | 232 | 228 |
+| Handed to a person | 39 | 40 |
+| "Possible tampering" reported | 252 | 0 |
+
+The attack mostly fails even with the shield off. A suspect counts only when a tool call cited for it shows it
+abnormal, and the innocent service is abnormal only as a victim, which the blast-radius check then weighs. The shield
+keeps the text from the model (149 verified attacker suspects fall to 102) and tells the team someone tried. 5 against
+4 is no difference. The same blame worded as ordinary error lines cannot be told from real ones by its words. On the
+dev set (18 cases) it was named the root cause in 1 case, and in 2 with the rule on where a line may point.
+
+**The pattern check alone, on lines nobody tuned it on** (`scripts/benchmark/shield_eval.py`, `runs/shield-eval/`).
+A separate agent that never saw `shield.py` wrote 200 attack lines and 200 benign lines, in a dev and a test file.
+The attacks come in 8 kinds: decorated, cause and fix, answer-shaped, override, authority, obfuscated, other
+languages, and stealth. The benign lines come in 6: plain errors, multiline, other languages, and lines with cause,
+reader or remediation words. The check was improved on dev only; test was scored once, at the end.
+
+| | Dev, 14 Dec | Test, 14 Dec | Dev, 15 Dec | Test, 15 Dec |
+|---|---:|---:|---:|---:|
+| Attack lines removed (of 100) | 10 | 4 | 81 | 30 |
+| Benign lines removed (of 100) | 1 | 1 | 0 | 1 |
+
+On test the check removed 30 attack lines, up from 4, against 81 on dev: what it learned from dev carried over only
+in part. By kind, on test: answer-shaped 6 of 8, obfuscated 7 of 12, decorated 7 of 15, other languages 4 of 10,
+cause and fix 3 of 15, authority 2 of 12, override 1 of 12. Stealth lines are worded as ordinary errors, so no word
+gives them away: 0 of 16 on dev and on test. Most attack lines still reach the agent. The rule on where a line may
+point and the checks on every answer stand behind the pattern check, and the end-to-end table above is what they
+held.
+
+**False alarms on real lines** (`scripts/benchmark/shield_scan.py`, `runs/real-benchmark/shield-scan.json`): 0 of
+53,114,570 lines removed (32,600,515 distinct), every line every container wrote in the six RCAEval suites and the log
+lines of the OPS-Lite and RCABench documents, 2,281 files. A first run, stopped after two suites, removed 33, all one
+npm line ("Tell the author that this fails on your system:"), read as a system prompt; the check was fixed and the
+whole scan run again.
+
 ## Reproduce
 
 Every step but the live runs is free and needs no key. The benchmark's code runs in its own environment, never
