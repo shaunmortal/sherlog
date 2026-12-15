@@ -10,7 +10,7 @@
 <p align="center"><b>When an app breaks, Sherlog finds the culprit, and proves it by undoing it.</b></p>
 
 Apps are made of small services that call each other. When one breaks, everything that depends on it turns red too.
-The loudest service is often only a victim: in 252 real outages, the most abnormal service was not the cause about
+The loudest service is often only a victim: in 252 benchmark outages, the most abnormal service was not the cause about
 1 time in 5. Undo the wrong one and the outage goes on.
 
 Sherlog sends a Claude agent to investigate with read-only tools. The agent must cite the tool calls behind every
@@ -19,10 +19,10 @@ is not sure, it hands the case to a person instead of guessing.
 
 | | |
 |---|---|
-| **92%** | the true cause ranked first on 252 real outages of a public benchmark. The best published method we re-ran gets 81% |
-| **84% · 80%** | the same on two harder Kubernetes benchmarks (OPS-Lite, RCABench). The best published numbers are 35% and 37% |
+| **92%** | the true cause ranked first on 252 outages of a public benchmark, faults injected into running microservice systems. The best published method we re-ran gets 81% |
+| **84% · 80%** | the same on two harder Kubernetes benchmarks (OPS-Lite, RCABench). The best published numbers, computed on other inputs, are 35% and 37% |
 | **0 of 10** | wrong rollbacks that stopped the outage on a real 8-service system. The true cause stopped it 27 times in 29 |
-| **$0.0024** | median cost per real outage |
+| **$0.0024** | median cost per benchmark outage (mean $0.032: Claude Opus took over in 63 of 252) |
 
 **Try it:** [Break a real system](https://sherlog-jade.vercel.app/console#real) (about 2 minutes) ·
 [Watch it solve an outage](https://sherlog-jade.vercel.app/console#replay/41) (11 s, free) ·
@@ -36,7 +36,6 @@ is not sure, it hands the case to a person instead of guessing.
 </p>
 
 <p align="center">
-  <a href="https://github.com/shaunmortal/sherlog/actions/workflows/tests.yml"><img src="https://github.com/shaunmortal/sherlog/actions/workflows/tests.yml/badge.svg" alt="Tests: the latest run of the test workflow"></a>
   <img src="https://img.shields.io/badge/axe--core-0_violations-1a2ffb" alt="axe-core: 0 violations on the story page, the console and the status page">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2b2e3a" alt="License: MIT"></a>
 </p>
@@ -55,9 +54,9 @@ is not sure, it hands the case to a person instead of guessing.
 | Area | In short | Check it |
 |---|---|---|
 | **Innovation** | An AI answer must prove itself: checked citations, then a rollback that has to stop the outage. A villain AI, **Moriarty**, designs outages with decoys to fool it | [How it works](#how-it-works) · [a caught wrong answer](https://sherlog-jade.vercel.app/console#replay/177) |
-| **Real-world impact** | Ahead of published methods on four public benchmarks and two companies' production data. Runs on your Prometheus, Alertmanager and Slack, and inside Jira | [Results](#results) · [In Jira](#in-jira) |
+| **Real-world impact** | Ahead of published methods on four public benchmarks; on two companies' production data, within 7 points of methods trained on their labelled faults. Runs on your Prometheus, Alertmanager and Slack, and inside Jira | [Results](#results) · [In Jira](#in-jira) |
 | **Responsible AI** | Read-only tools. It answers only at 80% confidence or more with checked citations, otherwise a person decides. When it answered on its own, it was right 97% of the time (208 of 214) | [Limitations](#limitations) |
-| **Technical** | Live site, a chaos lab on Vercel Sandbox, 1,931 tests in CI, and every number recomputed from committed records with no API key | [Live site](https://sherlog-jade.vercel.app) · [CI](https://github.com/shaunmortal/sherlog/actions/workflows/tests.yml) |
+| **Technical** | Live site, a chaos lab on Vercel Sandbox, 1,991 tests, and every number recomputed from committed records with no API key | [Live site](https://sherlog-jade.vercel.app) · [Reproduce](#reproduce) |
 | **User experience** | Guess which service broke, then watch the agent investigate and roll back. WCAG 2.2 AA, 0 axe-core violations, keyboard and screen reader | [Story page](https://sherlog-jade.vercel.app) · [Accessibility](docs/quality.md#accessibility) |
 
 Built from scratch with Claude Code, with Claude Haiku, Sonnet and Opus 5.5 inside the product
@@ -68,14 +67,14 @@ Built from scratch with Claude Code, with Claude Haiku, Sonnet and Opus 5.5 insi
 Every test set below was held out, and its dev/test split frozen before the first live run. "Ranked first" means the
 true cause was the method's first suspect, scored by each benchmark's own evaluator.
 
-### 252 real outages of a public benchmark
+### 252 outages of a public benchmark: faults injected into running systems
 
 Data: RCAEval benchmark, MIT licence, <https://huggingface.co/datasets/phamquiluan/RCAEval>
 
 Three real microservice systems (12, 15 and 68 services), each broken on purpose by a known fault. Six published
 methods were re-run on the same cases with the benchmark's own runner.
 
-| Method · 252 real outages | Ranked first |
+| Method · 252 benchmark outages | Ranked first |
 |---|---:|
 | **Sherlog** (Claude Haiku 5.5, Claude Opus 5.5 when needed) | **92%** |
 | Sherlog's own call-graph rule, no AI, the same inputs | 83% |
@@ -88,7 +87,7 @@ methods were re-run on the same cases with the benchmark's own runner.
   (p = 3.0e-6).
 - **The design matters, not just the model:** the same model with a code sandbox and the same telemetry scored 86%;
   Sherlog was right where it was wrong 22 times, the reverse 5 (p = 0.0015).
-- **A median $0.0024 per outage.** It answered 214 on its own (208 right) and handed 38 to a person.
+- **A median $0.0024 per outage, a mean $0.032.** It answered 214 on its own (208 right) and handed 38 to a person.
 
 ### Harder suites and real companies' data
 
@@ -100,7 +99,8 @@ methods were re-run on the same cases with the benchmark's own runner.
 | An ISP's production telemetry: 78 faults (DejaVu) | **70.5%** | 77%² (DejaVu, trained) | – |
 
 ¹ Claude Haiku 5.5 with a code sandbox and the same telemetry, without Sherlog's design. On OPS-Lite, Sherlog was
-right where it was wrong 23 times, the reverse 7 (p = 0.0052).
+right where it was wrong 23 times, the reverse 7 (p = 0.0052); on RCABench 14 times, the reverse 7 (p = 0.19, so
+not shown beyond chance).
 ² Its paper's system A is A1 and A2 together, so it is not directly comparable.
 
 - **Where it is not ahead:** the bank's own trained random forest (84%), and RE3, code-level faults: 79% overall and
@@ -108,7 +108,7 @@ right where it was wrong 23 times, the reverse 7 (p = 0.0052).
 - On the Kubernetes suites the published numbers were computed on other inputs, so they are quoted, not paired;
   n-sigma run on the same inputs scores 45.7% and 23.4%.
 
-Protocols and every table: [real outages](docs/real-benchmark.md) · [companies' data](docs/real-company-data.md).
+Protocols and every table: [benchmark outages](docs/real-benchmark.md) · [companies' data](docs/real-company-data.md).
 `python scripts/benchmark/report.py` and `python scripts/benchmark/study.py ops|fse` recompute the numbers from
 the committed records, with no key.
 
@@ -118,6 +118,11 @@ Sherlog ran on 8 real services, each its own process, under steady load, with re
 **rolled back for real** while the system kept running.
 - Rolling back a service that was not the cause never stopped the alarm (0 of 10).
 - Rolling back the true cause stopped it in 27 of 29.
+- Naming the cause, the agent was not ahead here: right first in 28 of 30, and Sherlog's own no-AI call-graph rule
+  in 29 of 30. On 8 services with a known call graph, the rule alone is hard to beat.
+- On a shop we did not build, the OpenTelemetry Demo read through a real Prometheus: 8 faults from its own flags,
+  the agent right on 4, wrong on 3, 1 handed to a person, the same 4 the no-AI rules got. The misses had not shown
+  yet 20 s after the alarm ([details](docs/real-system.md#a-system-we-did-not-build-the-opentelemetry-demo-15-december-2026)).
 
 [Details](docs/real-system.md).
 
@@ -166,7 +171,7 @@ Prometheus server.
 | 0:00–2:48 | The demo video (above) | The whole loop, and the results |
 | 2:50–3:10 | [`/console#replay/41`](https://sherlog-jade.vercel.app/console#replay/41) | Free, 11 s. The z-score ranking blames `cart`; the agent names `cache`, citations verified; rolling `cache` back clears all four broken services |
 | 3:10–3:25 | [`/console#replay/177`](https://sherlog-jade.vercel.app/console#replay/177) | A confident wrong answer (`cart`, the decoy) that the rollback does not prove |
-| 3:25–5:00 | A clone, no key | `pytest -q` (1,931 tests), then `python scripts/benchmark/report.py`: every real-outage number recomputed in about 1 s |
+| 3:25–5:00 | A clone, no key | `pytest -q` (1,991 tests), then `python scripts/benchmark/report.py`: every benchmark number recomputed in about 1 s |
 
 ## How it works
 
@@ -184,7 +189,8 @@ flowchart LR
 
 1. **Detect.** A plain z-score alarm, deliberately not AI, so what the AI adds can be measured.
 2. **Investigate.** Claude Haiku works through up to 8 rounds of read-only tools and submits suspects, each citing
-   the tool calls behind it. It is never told what broke.
+   the tool calls behind it. It is never told what broke. Log lines worded to steer it are removed first, and the
+   answer says someone tried.
 3. **Verify.** Plain code checks every citation, and asks whether the answer explains every broken service.
 4. **Answer, or hand over.** It answers only at 80% confidence or more with verified citations. A doubtful Haiku
    answer goes to a fresh Claude Opus investigation first.
@@ -218,7 +224,7 @@ Without a key, everything except live runs works. Every run is recorded in [`run
 
 ## Limitations
 
-- **The citation check is weak on its own.** Victims pass it too. 37 of the 38 hand-overs on real outages came from
+- **The citation check is weak on its own.** Victims pass it too. 37 of the 38 hand-overs on benchmark outages came from
   the confidence rule, and the rollback is what tells the cause from its victims.
 - **92% scores the ranking, hand-overs included.** Counting only the answers it gave: 208 of 252 (83%).
 - **The lead needs the call graph and the logs.** On what the published methods read, Sherlog's own ranking scores
@@ -227,8 +233,10 @@ Without a key, everything except live runs works. Every run is recorded in [`run
 - **Rollbacks are proven only in the simulator and our lab**, not on uploads or the real datasets.
 - **One run per case.** The Kubernetes suites ran on a random part of each test set, because of a budget.
 - **Drafts are drafts.** The ticket note and the customer update are model-written; a person should read them.
-- **Uploaded log text reaches the model.** It is fenced as data, which lowers but does not remove the risk that a
-  crafted upload steers its own verdict.
+- **Text planted in the logs can still reach the model.** Lines worded to steer it are removed, but on 100 such lines
+  it was never tuned on, the check caught 30 (and 1 of 100 ordinary lines; 0 of 53 million real ones). Blame worded
+  as an ordinary error passes. Planted in the worst place on 252 benchmark outages, it was named the cause 5 times,
+  4 with the check off ([details](docs/real-benchmark.md#text-written-into-the-logs-to-steer-the-investigation-1415-december-2026)).
 - **Your stack:** Sherlog never rolls anything back in your system, and nothing pages anyone.
 
 ## Built with
