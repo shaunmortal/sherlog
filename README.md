@@ -121,8 +121,10 @@ Sherlog ran on 8 real services, each its own process, under steady load, with re
 - Naming the cause, the agent was not ahead here: right first in 28 of 30, and Sherlog's own no-AI call-graph rule
   in 29 of 30. On 8 services with a known call graph, the rule alone is hard to beat.
 - On a shop we did not build, the OpenTelemetry Demo read through a real Prometheus: 8 faults from its own flags,
-  the agent right on 4, wrong on 3, 1 handed to a person, the same 4 the no-AI rules got. The misses had not shown
-  yet 20 s after the alarm ([details](docs/real-system.md#a-system-we-did-not-build-the-opentelemetry-demo-15-december-2026)).
+  run twice. On a quiet laptop the agent was right on 6, wrong on 1, and handed 1 to a person with the right service
+  first; the no-AI call-graph rule was right on 7. On a laptop busy with other work, noise set the alarm off before
+  slow faults showed, and the agent was right on 4, wrong on 3
+  ([details](docs/real-system.md#a-system-we-did-not-build-the-opentelemetry-demo-15-december-2026)).
 
 [Details](docs/real-system.md).
 

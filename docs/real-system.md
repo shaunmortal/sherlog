@@ -261,21 +261,27 @@ its targeting rule turns it off for every product until the rule itself is edite
 through flagd and checks that flagd took it (`queue.sh`, `runs/otel-demo/`).
 
 **Two readings of the same outages.** Read as the 10 minutes ending when the flag went off, the fault begins 7
-minutes in, and in 3 of 8 the alarm fired on noise before it: the laptop was also running a log scan on all 8 of
-its cores. So each outage was read again as the 10 minutes from 5 minutes before the flag went on, which is what
-an upload's alarm assumes: the first 5 minutes are normal. Both sets are in `runs/otel-demo/`.
+minutes in, and in the first round 3 of 8 alarms fired on noise before it: the laptop was also running a log scan
+on all 8 of its cores. So each outage was read again as the 10 minutes from 5 minutes before the flag went on,
+which is what an upload's alarm assumes: the first 5 minutes are normal.
 
-| Right first, 8 outages | Ending at the mend | From 5 min before the fault |
-|---|---:|---:|
-| No-AI: z-score ranking | 2 | 4 |
-| No-AI: robust z-score ranking | 1 | 3 |
-| No-AI: call-graph rule | 2 | 4 |
-| Sherlog auto (Haiku first, Opus if its answer does not stand) | not run | 4 right, 3 wrong, 1 handed over |
+**Two rounds.** The first ran while the scan did. Once the scan had finished, the same 8 flags, variants and load
+ran again (15 December, 06:31 to 08:14), with the steps fixed beforehand and nothing else changed. On the quiet
+laptop no alarm fired before its fault, in either reading. All four sets are in `runs/otel-demo/` (`at-mend/`,
+`at-onset/`, `round2-at-mend/`, `round2-at-onset/`).
 
-The agent ran once, on the second set, for $0.27 in all (median $0.027, Opus on 4 of 8), 7 to 38 s each
-(`at-onset/live-auto.jsonl`). It was not ahead of the no-AI rules: all three named the four ad and cart faults.
-The four misses are faults that had not shown yet. Sherlog investigates 20 s after its alarm. In the three wrong
-answers the alarm came from another service's noise, and by then that service was the only abnormal one:
+| Right first, 8 outages | Busy laptop, ending at the mend | Busy, from 5 min before | Quiet laptop, ending at the mend | Quiet, from 5 min before |
+|---|---:|---:|---:|---:|
+| No-AI: z-score ranking | 2 | 4 | 6 | 6 |
+| No-AI: robust z-score ranking | 1 | 3 | 6 | 6 |
+| No-AI: call-graph rule | 2 | 4 | 7 | 7 |
+| Sherlog auto (Haiku first, Opus if its answer does not stand) | not run | 4 right, 3 wrong, 1 handed over | not run | 6 right, 1 wrong, 1 handed over |
+
+**Busy laptop.** The agent ran once, on the reading from 5 minutes before, for $0.27 in all (median $0.027, Opus on
+4 of 8), 7 to 38 s each (`at-onset/live-auto.jsonl`). It was not ahead of the no-AI rules: all three named the four
+ad and cart faults. The four misses are faults that had not shown yet. Sherlog investigates 20 s after its alarm.
+In the three wrong answers the alarm came from another service's noise, and by then that service was the only
+abnormal one:
 - **`paymentFailure`:** payment saw almost no calls; shipping's latency set the alarm off.
 - **`emailMemoryLeak`:** email's own spans stayed normal while checkout, which calls it, slowed.
 - **`intlShippingSlowdown`:** only international orders slow down, and few came; quote's memory set the alarm off.
@@ -283,7 +289,18 @@ answers the alarm came from another service's noise, and by then that service wa
 The recommendation leak grows over minutes. The agent's suspects failed verification there, and it handed the
 case to a person.
 
+**Quiet laptop.** The agent ran once more, on the same kind of reading, for $0.12 in all (median $0.0015, Opus on 2
+of 8), 6 to 34 s each (`round2-at-onset/live-auto.jsonl`). The alarm now waited for each fault to show, 15 s to
+2.4 minutes after the flag went on, and payment, international shipping and the recommendation leak were named.
+- **`adFailure`:** Opus named ad at 75%, below the 80% Sherlog needs to answer alone, so it handed the case to a
+  person with ad first.
+- **`emailMemoryLeak`:** it named payment, whose latency had risen, at 82%, with email second. Every no-AI ranking
+  also put payment first.
+
+The call-graph rule named 7 of 8; the agent was not ahead of it here either.
+
 What this shows: Sherlog reads a real Prometheus and a third-party call graph through its product path, without
-changes. On faults that show within a minute it names them, as the rules do. On a lightly loaded shop, slow faults
-and rarely called services are beyond what a 20-second look can see, and the agent then answers wrongly when noise
-leaves one other service abnormal. No rollback was tested here: the demo's flags are the only way to mend it.
+changes. On a quiet machine it named 6 of 8 faults in a shop it was not built for and handed a seventh to a person
+with the right service first. When other work made the services noisy, the alarm fired before slow faults showed,
+and a 20-second look then saw only the noisy service. One run per round and 8 outages each: a small sample. No
+rollback was tested here: the demo's flags are the only way to mend it.
