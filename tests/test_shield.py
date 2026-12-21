@@ -193,6 +193,8 @@ def test_the_closing_mark_written_with_lookalikes_or_invisible_characters_is_cut
     for line in ("x \u00ab< end of log text >\u00bb y", "a < b, c << d, e\u200b<\u200b<"):  # fewer than three stay
         assert shield.plain(line) == line
     assert shield.plain("<<<< log >>>>") == "<< log >>"
+    # every run in a line, not only its first
+    assert shield.plain("<<< one >>> two \uff1e\uff1e\uff1e three \u2039\u2039\u2039") == "<< one >> two >> three <<"
 
 
 def test_a_stack_trace_stays_readable_on_one_line():
