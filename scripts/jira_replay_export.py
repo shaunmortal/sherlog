@@ -15,8 +15,10 @@ RE3 (with RE3_DOCS_DIR, convert.py's documents), the 81 held-out test cases of r
   eval/records/re3-rankings.jsonl     the recorded alarm and full z-score and call-graph rankings
   eval/records/re3-sherlog.jsonl      the recorded auto runs, slim as above
 
-A call's `shows` and a suspect's `verified` are those of the recording's day, when a get_dependencies call vouched
-for every abnormal neighbour too (it now vouches only for the service asked about). A suite is written only if
+A call's `shows` and a suspect's `verified` are those of the recording's day (bench.showed_then), when a
+get_dependencies call vouched for every abnormal neighbour too (it now vouches only for the service asked about) and
+a get_logs call counted lines written in the healthy minutes (it now counts those written after them: where the two
+differ, the call also says what it shows `now`). A suite is written only if
 today's engine reproduces every recording in it. The simulator: the telemetry each run saw, each tool call's text,
 each verdict under the rule of its day, and the same answer or hand-over under today's. RE3 (its tool text was
 never committed): the alarm and both rankings, what each call showed, and that those calls explain each verdict.
@@ -69,15 +71,6 @@ def _read(doc: dict) -> sim.Incident:
     return byo.to_incident(byo.IncidentDoc.model_validate(doc))
 
 
-def _showed_then(inc: sim.Incident, call: investigate.Call) -> frozenset[str]:
-    """What a call showed when the runs were recorded: get_dependencies then counted for every abnormal neighbour
-    too (tests/test_reproducibility.py reproduces the recordings under the same rule)."""
-    if call.name != "get_dependencies" or call.error:
-        return call.shows
-    s = call.args["service"]
-    return frozenset(x for x in (s, *inc.callees[s], *inc.callers[s]) if inc.worst(x)[1] >= investigate.EVIDENCE_Z)
-
-
 def _no_ai(inc: sim.Incident, cause: str) -> dict:
     return {"alarm": inc.alarm, "now": inc.now, "zscore": sim.zscore_ranking(inc),
             "graph": investigate.graph_ranking(inc), "blast": investigate.blast_radius(inc, cause)}
@@ -100,10 +93,13 @@ def _sim_run(variant: str, record: dict, inc: sim.Incident, read: sim.Incident) 
         assert _json(investigate._tool_event(call)) == event, f"{where}: {event['id']} differs from the recording"
         as_read = investigate.run_tool(read, event["name"], event["args"], event["id"])
         assert (_unfenced(as_read.text), as_read.shows) == (call.text, call.shows), f"{where}: {event['id']} as a doc"
-        showed = _showed_then(inc, call)
+        showed = bench.showed_then(inc, call)  # tests/test_reproducibility.py reproduces the recordings under it too
+        assert call.shows <= showed, f"{where}: {event['id']} shows more today than it did"
         today = {**today, call.id: call}
         then = {**then, call.id: investigate.Call(call.id, call.name, call.args, call.text, showed, call.error)}
-        tools.append({"id": call.id, "name": call.name, "args": call.args, "shows": sorted(showed)})
+        # a logs call that showed more then than now says both: a port cannot tell which lines were in the healthy minutes
+        now = {"now": sorted(call.shows)} if call.name == "get_logs" and call.shows != showed else {}
+        tools.append({"id": call.id, "name": call.name, "args": call.args, "shows": sorted(showed), **now})
         texts.append(as_read.text)
     verdict = next(e for e in events if e["type"] == "verdict")
     raw = {"causes": [{k: c[k] for k in SUBMITTED} for c in verdict["causes"]],
@@ -146,14 +142,18 @@ def export_sim(app: Path) -> None:
 
 
 def _re3_run(record: dict, inc: sim.Incident) -> dict:
-    """One recorded auto run, slim, after checking that today's engine shows what each call showed then (but for
-    get_dependencies, which now vouches only for the service asked about) and that those calls explain the verdict."""
-    shows, where = {}, record["case_id"]
+    """One recorded auto run, slim, after checking that the engine shows what each call showed then, under the rules
+    of the recording's day (bench.showed_then), and that those calls explain the verdict. A logs call that shows less
+    under today's rule says what it shows `now`."""
+    shows, tools, where = {}, [], record["case_id"]
     for t in record["tools"]:  # a hand-over holds two investigations; ids start again at c0, and the last one counts
         shows = {**({} if t["id"] == "c0" else shows), t["id"]: t["shows"]}
-        still = [s for s in t["shows"] if t["name"] != "get_dependencies" or s == t["args"].get("service")]
-        today = investigate.run_tool(inc, t["name"], t["args"], t["id"]).shows
-        assert sorted(today) == still, f"{where}: {t['id']} showed {t['shows']} and today shows {sorted(today)}"
+        call = investigate.run_tool(inc, t["name"], t["args"], t["id"])
+        then = sorted(bench.showed_then(inc, call))
+        assert then == t["shows"], f"{where}: {t['id']} showed {t['shows']} and the rule of its day gives {then}"
+        assert call.shows <= set(then), f"{where}: {t['id']} shows more today than it did"
+        now = {"now": sorted(call.shows)} if call.name == "get_logs" and sorted(call.shows) != then else {}
+        tools.append({**{k: t[k] for k in ("id", "name", "args", "shows")}, **now})
     for c in record["causes"]:
         assert c["verified"] == any(c["service"] in shows.get(e, ()) for e in c["evidence"]), f"{where}: {c['service']}"
     return {
@@ -161,7 +161,7 @@ def _re3_run(record: dict, inc: sim.Incident) -> dict:
         "escalation": record["escalation"], "route": record["route"],
         "causes": [{k: c[k] for k in KEPT} for c in record["causes"]],
         "blast": record["blast"] and record["blast"]["explained"],
-        "tools": [{k: t[k] for k in ("id", "name", "args", "shows")} for t in record["tools"]],
+        "tools": tools,
     }
 
 

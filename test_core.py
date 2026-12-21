@@ -1,4 +1,5 @@
 """Core checks: simulator, alarm, tools, verifier and the agent loop (with a fake model)."""
+import dataclasses
 from types import SimpleNamespace as NS
 
 import anthropic
@@ -84,6 +85,31 @@ class FakeClient:
     def _create(self, **request):
         self.requests.append(request)
         return self.turns.pop(0)
+
+
+def test_log_lines_are_evidence_only_against_the_healthy_baseline():
+    """Like a metric, a log shows a service abnormal only against its own healthy minutes: two lines written after
+    them, and more often than everyday. A service that warns all day is not shown abnormal by warning."""
+    inc = sim.simulate("cache", "latency", seed=1)
+    end, outage = inc.baseline_end, inc.now - inc.baseline_end + 1
+
+    def shows(*ticks):
+        lines = tuple(sim.LogLine(t, "email", "WARN", "smtp pool at 60% capacity", "email") for t in sorted(ticks))
+        return inv.run_tool(dataclasses.replace(inc, logs=lines), "get_logs", {"service": "email"}, "c1").shows
+
+    assert shows(3, 9) == frozenset()
+    assert shows(end - 1, inc.now) == frozenset()  # one line of the outage's minutes is not two
+    assert shows(end, inc.now) == {"email"}
+    # the same warning at its everyday rate, before and through the outage, is not the outage
+    everyday = range(0, inc.now + 1, 3)
+    assert len([t for t in everyday if t >= end]) >= inv.EVIDENCE_LOG_LINES
+    assert shows(*everyday) == frozenset()
+    # ten healthy warnings: up to twice that rate in the outage's minutes is still everyday, one line more is not
+    healthy = [*range(0, end, end // 10)]
+    most = inv.LOG_RATE_RISE * len(healthy) * outage // end
+    assert 2 <= most < inv.LOG_LINES_SHOWN
+    assert shows(*healthy, *range(end, end + most)) == frozenset()
+    assert shows(*healthy, *range(end, end + most + 1)) == {"email"}
 
 
 def test_agent_runs_tools_then_its_submission_is_verified():

@@ -32,7 +32,8 @@ MAX_TOKENS = 16000
 MAX_TOOL_ROUNDS = 8
 MAX_SUSPECTS = 5
 EVIDENCE_Z = 3.0          # a metric this far above normal counts as evidence
-EVIDENCE_LOG_LINES = 2    # this many WARN/ERROR lines implicating a service count as evidence
+EVIDENCE_LOG_LINES = 2    # this many WARN/ERROR lines implicating a service, written in the outage's minutes, and
+LOG_RATE_RISE = 2         # more often there than this many times their healthy-minutes rate, count as evidence
 ANSWER_CONFIDENCE = 0.8   # below this, or if the top suspect fails verification, escalate to a human
 TOP_ANOMALIES_SHOWN = 8
 LOG_LINES_SHOWN = 12
@@ -212,10 +213,22 @@ def _get_logs(inc: sim.Incident, args: dict) -> tuple[str, set[str]]:
     minutes = (inc.now + 1) * sim.TICK_SECONDS // 60
     head = f"{len(loud)} WARN/ERROR and {len(seen) - len(loud)} INFO lines in the last {minutes} min; newest {len(shown)}:"
     body = "\n".join(f"{_at(inc, line.tick)} {line.level} {line.text}" for line in shown) or "(no warnings or errors)"
-    counts = Counter(line.about for line in shown if line.text != shield.MARK)  # a removed line is never evidence
     if inc.root is None and shown:  # uploaded text: fenced, so an instruction hidden in a log line reads as data
         body = f"{LOGS_FENCE[0]}\n{body}\n{LOGS_FENCE[1]}"
-    return f"{head}\n{body}", {svc for svc, n in counts.items() if n >= EVIDENCE_LOG_LINES}
+    return f"{head}\n{body}", _logs_show(inc, loud, shown)
+
+
+def _logs_show(inc: sim.Incident, loud: list, shown: list) -> set[str]:
+    """The services these lines show abnormal: named by enough of the shown lines written after the healthy minutes,
+    and more often since then than everyday. Like a metric, a log is judged against its own healthy baseline: a
+    service that warns all day is not shown abnormal by warning. A removed line is never evidence."""
+    kept = [line for line in loud if line.text != shield.MARK]
+    since = Counter(line.about for line in kept if line.tick >= inc.baseline_end)
+    healthy = Counter(line.about for line in kept if line.tick < inc.baseline_end)
+    seen = Counter(line.about for line in shown if line.text != shield.MARK and line.tick >= inc.baseline_end)
+    outage = inc.now - inc.baseline_end + 1  # ticks, as the healthy minutes are inc.baseline_end of them
+    return {svc for svc, n in seen.items()
+            if n >= EVIDENCE_LOG_LINES and since[svc] * inc.baseline_end > LOG_RATE_RISE * healthy[svc] * outage}
 
 
 def _get_dependencies(inc: sim.Incident, args: dict) -> tuple[str, set[str]]:

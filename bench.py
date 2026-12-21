@@ -13,6 +13,7 @@ import argparse
 import json
 import math
 import statistics
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from functools import lru_cache
 from itertools import product
@@ -20,6 +21,7 @@ from pathlib import Path
 
 import investigate
 import openmodel
+import shield
 import sim
 
 RUNS = Path(__file__).parent / "runs" / "bench.jsonl"
@@ -88,6 +90,20 @@ def run_case(root: str, fault: str, seed: int, tools: list[dict] = investigate.T
         "errors": [e["message"] for e in events if e["type"] == "error"],
         "events": events,
     }
+
+
+def showed_then(inc: sim.Incident, call: investigate.Call) -> frozenset[str]:
+    """What a call showed when the runs were recorded. Two rules were narrowed in December 2026, and the recordings
+    reproduce under the rules of their day: get_dependencies then counted as evidence for every abnormal neighbour
+    too, not only for the service asked about, and get_logs counted a line written in the healthy minutes."""
+    if call.error or call.name not in ("get_dependencies", "get_logs"):
+        return call.shows
+    s = call.args["service"]
+    if call.name == "get_dependencies":
+        return frozenset(x for x in (s, *inc.callees[s], *inc.callers[s]) if inc.worst(x)[1] >= investigate.EVIDENCE_Z)
+    loud = [line for line in inc.logs if line.service == s and line.tick <= inc.now and line.level != "INFO"]
+    counts = Counter(line.about for line in loud[-investigate.LOG_LINES_SHOWN:] if line.text != shield.MARK)
+    return frozenset(svc for svc, n in counts.items() if n >= investigate.EVIDENCE_LOG_LINES)
 
 
 def load(path: Path = RUNS) -> list[dict]:

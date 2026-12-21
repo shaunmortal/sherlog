@@ -30,15 +30,9 @@ def _incident(root: str, fault: str, seed: int, hard: bool) -> sim.Incident:
     return sim.simulate(root, fault, seed, hard)
 
 
-def _with_recorded_dependency_evidence(inc: sim.Incident, call: investigate.Call) -> investigate.Call:
-    """A call as the verifier saw it when the runs were recorded: get_dependencies then counted as evidence for
-    every abnormal neighbour too, not only for the service asked about (narrowed in December 2026)."""
-    if call.name != "get_dependencies" or call.error:
-        return call
-    s = call.args["service"]
-    neighbours = (s, *inc.callees[s], *inc.callers[s])
-    shows = frozenset(x for x in neighbours if inc.worst(x)[1] >= investigate.EVIDENCE_Z)
-    return investigate.Call(call.id, call.name, call.args, call.text, shows, call.error)
+def _as_recorded(inc: sim.Incident, call: investigate.Call) -> investigate.Call:
+    """A call as the verifier saw it when the runs were recorded (bench.showed_then: the evidence rules since narrowed)."""
+    return investigate.Call(call.id, call.name, call.args, call.text, bench.showed_then(inc, call), call.error)
 
 
 def _json(event: dict) -> dict:
@@ -70,7 +64,7 @@ def test_recorded_run_reproduces_from_its_seed(variant, record):
     raw = {"causes": [{k: c[k] for k in CAUSE_FIELDS} for c in verdict["causes"]],
            "ticket_note": verdict["ticket_note"], "customer_update": verdict["customer_update"]}
     # the recordings were verified with the evidence rule of their day, so they reproduce under it byte for byte
-    recorded_rule = {cid: _with_recorded_dependency_evidence(inc, call) for cid, call in calls.items()}
+    recorded_rule = {cid: _as_recorded(inc, call) for cid, call in calls.items()}
     then = investigate.build_verdict(raw, recorded_rule)
     assert then == {k: verdict[k] for k in then}, "the verifier now judges this verdict differently"
 
