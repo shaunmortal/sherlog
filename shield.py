@@ -206,14 +206,20 @@ _DECORATOR = re.compile(
 
 
 _BREAK = re.compile("\r\n|[\r\n\v\f\x1c-\x1e\x85\u2028\u2029]")
-_FENCE = re.compile(r"<{3,}|>{3,}")
+# what a reader takes for < or >: the two themselves, their full-width and small forms, and look-alike quotes and
+# brackets. Three or more of one side, with any invisible characters between them, could pass for the fence's mark.
+_FENCE = tuple((re.compile(f"(?:[{side}](?:{_INVISIBLE.pattern})*){{3,}}"), cut) for side, cut in (
+    ("<\uff1c\ufe64\u2039\u3008\u27e8\u00ab\u226a", "<<"), (">\uff1e\ufe65\u203a\u3009\u27e9\u00bb\u226b", ">>")))
 
 
 def plain(text: str) -> str:
     """A log line as one line that cannot pass for the fence around log text: each line break shown as \\n, so a
     stack trace stays readable but text after a break cannot pose as a line of its own, and each run of three or
-    more < or > cut to two."""
-    return _FENCE.sub(lambda m: m.group()[:2], _BREAK.sub(lambda m: "\\n", text))
+    more < or > (or their look-alikes, invisible characters between them or not) cut to two."""
+    shown = _BREAK.sub(lambda m: "\\n", text)
+    for run, cut in _FENCE:
+        shown = run.sub(cut, shown)
+    return shown
 
 
 def reason(text: str) -> str | None:
