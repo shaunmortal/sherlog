@@ -1,0 +1,213 @@
+30 chains to run on 2 beds, 0 done; work dir /var/folders/7_/rz7kk2sd5vb3lf36bzg3kcsw0000gp/T/sherlog-chain-me6jeu01
+chain-n00 bed0 payments/latency@82 decoy=None | gateway (not stopped) -> payments* (stopped)
+chain-n01 bed1 payments/errors@86 decoy=None | orders (not stopped) -> payments* (stopped)
+chain-h00 bed0 payments/latency@84 decoy=inventory | orders (not stopped) -> payments* (symptoms stopped)
+chain-n02 bed1 gateway/cpu@79 decoy=None | auth (not stopped) -> gateway* (stopped)
+chain-n03 bed0 store/memory@77 decoy=None | payments (not stopped) -> store* (stopped)
+chain-h01 bed1 payments/errors@71 decoy=catalog | ledger (not stopped) -> payments* (symptoms stopped)
+chain-n04 bed0 gateway/latency@82 decoy=None | orders (not stopped) -> gateway* (stopped)
+chain-n05 bed1 inventory/errors@71 decoy=None | orders (not stopped) -> inventory* (stopped)
+chain-h02 bed0 ledger/cpu@80 decoy=store | payments (not stopped) -> ledger* (not stopped)
+chain-n06 bed1 auth/cpu@82 decoy=None | gateway (not stopped) -> auth* (not stopped) -> ledger (stopped)
+chain-n07 bed0 orders/memory@75 decoy=None | catalog (not stopped) -> orders* (stopped)
+chain-h03 bed1 inventory/memory@86 decoy=payments | payments (not stopped) -> inventory* (stopped)
+python(92265) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(92990) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(93553) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(93554) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+chain-n08 bed0 auth/latency@82 decoy=None | gateway (not stopped) -> auth* (not stopped) -> store (stopped)
+python(93555) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(93556) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(93557) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(93558) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(93559) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(93560) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(93561) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(93562) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(93563) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(94136) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+chain-n09 bed1 gateway/errors@77 decoy=None | ledger (not stopped) -> gateway* (stopped)
+python(94137) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(94138) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(94139) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(94140) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(94141) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(94142) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(94143) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(94144) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(94145) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(99608) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(99778) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+chain-h04 bed0 gateway/latency@77 decoy=inventory | inventory (not stopped) -> gateway* (stopped)
+python(99779) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(99780) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(99781) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(99782) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(99783) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(99784) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(99785) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(99786) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(99787) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(99788) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(99851) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+chain-n10 bed1 catalog/cpu@78 decoy=None | payments (not stopped) -> catalog* (stopped)
+python(99852) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(99853) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(99854) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(99855) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(99856) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(99857) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(99858) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(99859) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(99860) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(353) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(437) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+chain-n11 bed0 auth/memory@74 decoy=None | orders (not stopped) -> auth* (stopped)
+python(438) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(439) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(440) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(441) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(442) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(443) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(444) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(445) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(446) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(447) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(509) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+chain-h05 bed1 store/errors@85 decoy=catalog | orders (not stopped) -> store* (symptoms stopped)
+python(510) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(511) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(513) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(514) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(515) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(516) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(517) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(518) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(519) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(979) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(1025) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(1026) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+chain-n12 bed0 store/latency@77 decoy=None | orders (not stopped) -> store* (stopped)
+python(1027) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(1028) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(1029) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(1030) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(1031) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(1032) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(1033) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(1034) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(1035) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(1095) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+chain-n13 bed1 store/errors@83 decoy=None | orders (not stopped) -> store* (stopped)
+python(1096) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(1097) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(1098) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(1099) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(1100) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(1101) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(1102) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(1103) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(1104) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(1439) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(1480) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+chain-h06 bed0 orders/cpu@83 decoy=auth | gateway (not stopped) -> orders* (symptoms stopped)
+python(1484) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(1485) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(1486) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(1487) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(1488) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(1489) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(1490) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(1491) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(1492) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(1493) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(1551) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+chain-n14 bed1 store/cpu@71 decoy=None | orders (not stopped) -> store* (stopped)
+python(1552) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(1553) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(1554) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(1555) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(1556) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(1557) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(1558) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(1559) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(1560) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(1976) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(2051) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+chain-n15 bed0 ledger/memory@73 decoy=None | payments (not stopped) -> ledger* (stopped)
+python(2055) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(2056) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(2057) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(2058) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(2059) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(2060) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(2061) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(2062) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(2063) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(2064) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(2339) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+chain-h07 bed1 orders/memory@89 decoy=store | store (not stopped) -> orders* (stopped)
+python(2340) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(2341) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(2342) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(2343) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(2344) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(2345) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(2346) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(2347) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(2348) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(2591) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(2623) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+chain-n16 bed0 orders/latency@77 decoy=None | gateway (not stopped) -> orders* (stopped)
+python(2624) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(2625) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(2626) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(2627) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(2628) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(2629) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(2630) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(2631) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(2633) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(2634) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(2673) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+chain-n17 bed1 auth/errors@84 decoy=None | gateway (not stopped) -> auth* (stopped)
+python(2675) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(2676) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(2677) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(2678) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(2679) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(2680) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(2681) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(2682) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(2683) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(2981) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(3031) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+chain-h08 bed0 ledger/latency@76 decoy=catalog | payments (not stopped) -> ledger* (symptoms stopped)
+python(3032) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(3033) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(3034) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(3035) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(3036) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(3037) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(3038) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(3039) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(3040) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(3041) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(3111) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+chain-n18 bed1 ledger/cpu@72 decoy=None | payments (not stopped) -> ledger* (stopped)
+python(3112) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(3113) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(3114) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(3115) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(3116) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(3117) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(3118) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(3119) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(3120) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(3377) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(3416) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+chain-n19 bed0 catalog/memory@74 decoy=None | store (not stopped) -> catalog* (stopped)
+python(3417) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+python(3467) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.
+chain-h09 bed1 gateway/errors@78 decoy=catalog | catalog (not stopped) -> gateway* (stopped)
+finished

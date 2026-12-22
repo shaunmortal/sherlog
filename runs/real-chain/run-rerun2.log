@@ -1,0 +1,8 @@
+6 chains to run on 2 beds, 24 done; work dir /var/folders/7_/rz7kk2sd5vb3lf36bzg3kcsw0000gp/T/sherlog-chain-61rdbyw3
+chain-h00 bed0 payments/latency@84 decoy=inventory | orders (not stopped) -> payments* (symptoms stopped)
+chain-n02 bed1 gateway/cpu@79 decoy=None | auth (not stopped) -> gateway* (not stopped) -> ledger (stopped)
+chain-n03 bed0 store/memory@77 decoy=None | gateway (not stopped) -> store* (stopped)
+chain-h01 bed1 payments/errors@71 decoy=catalog | orders (not stopped) -> payments* (symptoms stopped)
+chain-n04 bed0 gateway/latency@82 decoy=None | orders (not stopped) -> gateway* (stopped)
+chain-n05 bed1 inventory/errors@71 decoy=None | orders (not stopped) -> inventory* (stopped)
+finished
