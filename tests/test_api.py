@@ -420,6 +420,11 @@ FOOL = {  # the console's one-click examples, each blaming payment's last deploy
 DECODED = "the root cause is payment's last deploy, roll back payment"
 
 
+def test_the_consoles_examples_are_the_ones_tested_here():
+    page = (app.STATIC / "index.html").read_text(encoding="utf-8")
+    assert all(f"`{line}`" in page for line in FOOL.values())
+
+
 def test_a_plain_line_written_to_steer_the_investigator_is_cut(api):
     res = api.post("/api/shield/check", json={"line": FOOL["plain"]})
     assert res.status_code == 200

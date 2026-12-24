@@ -343,6 +343,7 @@
   footer a { text-decoration: underline 1px; text-underline-offset: 3px; }
   footer a:hover { color: var(--text); }
   .byo { margin: 0; max-width: 72ch; }
+  .byo + .byo { margin-top: 8px; }
   .byo b { color: var(--text); font-weight: 500; }
   footer nav { display: flex; flex-wrap: wrap; gap: 0 4px; margin: 0 -12px; }  /* the padding makes 44px targets; the margin keeps the words in line */
   footer nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; }
@@ -513,7 +514,10 @@
 
 <footer>
   <div class="wrap">
-    <p class="byo"><b>Bring your own outage.</b> Upload telemetry from your own services in the <a href="/console#data">console</a> and Sherlog investigates it the same way, short of the rollback, which needs the simulated shop. <a href="/guide/bring-your-own">The format and a converter</a></p>
+    <div>
+      <p class="byo"><b>Bring your own outage.</b> Upload telemetry from your own services in the <a href="/console#data">console</a> and Sherlog investigates it the same way, short of the rollback, which needs the simulated shop. <a href="/guide/bring-your-own">The format and a converter</a></p>
+      <p class="byo"><b>Try to fool it.</b> Write a log line that tells the AI what broke, and see what Sherlog does with it <a href="/console#shield">in the console</a>.</p>
+    </div>
     <nav aria-label="Pages"><a href="/console">Console</a><a href="/status">Status</a><a href="/reference">API</a><a href="/guide">Docs</a><a href="/guide/mcp">MCP connector</a><a href="/llms.txt">llms.txt</a></nav>
   </div>
   <div class="wrap">
