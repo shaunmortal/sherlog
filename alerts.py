@@ -10,9 +10,12 @@ from dataclasses import dataclass
 
 from pydantic import BaseModel, ConfigDict, Field
 
+import changes
 import shield
 
 MAX_ALERTS = 100
+CHANGES_SHOWN = 5  # deploys a report lists; the rest are counted
+CHANGES_FIRST = {"rollback": 0, "open": 1, "cleared": 2, "after": 3}  # the one to roll back, then what needs a person
 
 
 class AlertItem(BaseModel):
@@ -48,8 +51,14 @@ def outage_of(payload: AlertmanagerPayload) -> Outage | None:
     return Outage(key=hashlib.sha256(basis.encode()).hexdigest()[:32], names=names)
 
 
+def _escape(text: str) -> str:
+    """Text from the team's systems as Slack shows it, never as markup: its &, < and > escaped, as Slack asks."""
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
 def _code(text: str) -> str:
-    return f"`{text}`"
+    """A name as code; a backtick in it cannot close the span. Valid service and ReplicaSet names come out as given."""
+    return "`" + _escape(text).replace("`", "'") + "`"
 
 
 def slack_message(outage: Outage, verdict: dict | None, site: str, note: str | None = None,
@@ -79,6 +88,8 @@ def slack_message(outage: Outage, verdict: dict | None, site: str, note: str | N
     why_not = verdict.get("why_not") or {}
     if why_not:
         blocks.append(_section("_Why not the others:_\n" + "\n".join(f"• {_code(s)}: {r}" for s, r in why_not.items())))
+    if verdict.get("changes"):
+        blocks.append(_section(_what_changed(verdict["changes"])))
     if verdict.get("ticket_note"):
         blocks.append(_section(f"_Ticket note (draft):_ {verdict['ticket_note']}"))
     if verdict.get("customer_update"):
@@ -89,6 +100,21 @@ def slack_message(outage: Outage, verdict: dict | None, site: str, note: str | N
     blocks.append({"type": "context", "elements": [{"type": "mrkdwn", "text": f"Sherlog · {site}{ask}"}]})
     summary = f"{title}: {verdict.get('answer') or 'handed to a person'}"
     return {"text": summary, "blocks": blocks}
+
+
+def _what_changed(rows: list[dict]) -> str:
+    """The recent deploys, changes.check's rows: the one to roll back first, then those open for a person, then the
+    rest; newest first within each, and past CHANGES_SHOWN only counted."""
+    shown = sorted(rows, key=lambda r: CHANGES_FIRST.get(r["status"], len(CHANGES_FIRST)))[:CHANGES_SHOWN]
+    more = f"\n…and {len(rows) - CHANGES_SHOWN} more" if len(rows) > CHANGES_SHOWN else ""
+    return "_What changed:_\n" + "\n".join(map(_deploy_line, shown)) + more
+
+
+def _deploy_line(row: dict) -> str:
+    """• *roll back* `cart` `cart-7d9f8c6b5` (latest), 4 min before the alarm: why."""
+    word = _escape(changes.STATUS_WORDS.get(row["status"], row["status"]))
+    return (f"• *{word}* {_code(row['service'])} {_code(row['version'])}{' (latest)' if row.get('latest') else ''}, "
+            f"{changes.when(row['minutes_before_alarm'])}: {_escape(row['reason'])}")
 
 
 def _section(text: str) -> dict:

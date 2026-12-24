@@ -86,3 +86,15 @@ def test_feedback_is_recorded_once_and_the_page_says_so(site):
     assert res.status_code == 303 and res.headers["location"].startswith("/incidents/i1?")
     page = api.get(res.headers["location"])
     assert "recorded as wrong (it was db)" in page.text and "<form" not in page.text
+
+
+def test_the_incident_page_lists_what_changed_and_escapes_the_stores_names(site):
+    api, _ = site
+    rows = [{"service": "cache", "version": "cache-<script>x</script>", "tick": 80, "minutes_before_alarm": -1.5,
+             "latest": True, "status": "after", "reason": "it went out after the outage began & <b>more</b>"}]
+    history.save(history.connect(), "i2", "alert", "HighLatency", {**VERDICT, "changes": rows}, 1000.0)
+    page = api.get(f"/incidents/i2?t={history.token('i2', app._lab_secret())}").text
+    assert "<h2>What changed</h2>" in page and "<script" not in page and "<b>more</b>" not in page
+    assert ("<li><b>cache cache-&lt;script&gt;x&lt;/script&gt;</b>: after it began, 1.5 min after the alarm. "
+            "it went out after the outage began &amp; &lt;b&gt;more&lt;/b&gt;</li>") in page
+    assert "What changed" not in api.get(f"/incidents/i1?t={site[1]}").text  # a verdict kept before: as it was

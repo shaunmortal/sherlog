@@ -1,5 +1,6 @@
 """alerts.py and POST /api/hooks/alertmanager, with a fake store, agent and Slack: no network, no key."""
 import json
+import re
 
 import pytest
 from fastapi.testclient import TestClient
@@ -7,6 +8,7 @@ from fastapi.testclient import TestClient
 import alerts
 import app
 import connect
+import history
 import investigate
 import notify
 import sim
@@ -52,6 +54,7 @@ def test_the_slack_report_carries_the_answer_its_proof_and_the_drafts():
 def api(monkeypatch):
     for k, v in ENV.items():
         monkeypatch.setenv(k, v)
+    monkeypatch.setattr(connect, "read_deploys", lambda *_: ())  # no store is reached: a test names its deploys
     return TestClient(app.app)
 
 
@@ -107,3 +110,99 @@ def test_the_day_cap_holds_across_instances(api, monkeypatch):
     monkeypatch.setattr(notify, "redis", lambda command: app.ALERT_RUNS_PER_DAY + 1)
     monkeypatch.setattr(app, "_in_background", lambda work: pytest.fail("must not run"))
     assert _hook(api).json()["reason"] == "today's alert investigations are used up"
+
+
+# --- what changed: the team's recent deploys, judged after the verdict (changes.py) ---------------------------------
+
+OUTAGE = alerts.Outage(key="k", names=("HighLatency",))
+ROLLBACK = {"service": "cache", "version": "cache-7d9f8c6b5", "tick": 80, "minutes_before_alarm": 5.5, "latest": False,
+            "status": "rollback", "reason": "Sherlog's top suspect is cache and its citations passed the check: roll "
+                                            "this back to the version before cache-7d9f8c6b5"}
+DECOY = {"service": "email", "version": "email-5b6c7d8e9f", "tick": 85, "minutes_before_alarm": 3, "latest": True,
+         "status": "cleared", "reason": "it stayed normal through the outage"}
+
+
+def _texts(message):
+    return [b["text"]["text"] for b in message["blocks"] if "text" in b]
+
+
+def test_the_slack_report_says_what_changed_the_rollback_first_and_the_latest_deploy_cleared():
+    before = alerts.slack_message(OUTAGE, VERDICT, "https://s.example")
+    message = alerts.slack_message(OUTAGE, {**VERDICT, "changes": [DECOY, ROLLBACK]}, "https://s.example")
+    texts = _texts(message)
+    changed = next(t for t in texts if t.startswith("_What changed:_"))
+    assert changed.splitlines()[1:] == [
+        "• *roll back* `cache` `cache-7d9f8c6b5`, 5.5 min before the alarm: Sherlog's top suspect is cache and its "
+        "citations passed the check: roll this back to the version before cache-7d9f8c6b5",
+        "• *cleared* `email` `email-5b6c7d8e9f` (latest), 3 min before the alarm: it stayed normal through the outage"]
+    # one block more, after the reasons against the other suspects; every other block and the summary as they were
+    assert texts.index(changed) == next(i for i, t in enumerate(texts) if t.startswith("_Why not")) + 1
+    others = [b for b in message["blocks"] if b.get("text", {}).get("text") != changed]
+    assert others == before["blocks"] and message["text"] == before["text"]
+
+
+def test_past_five_deploys_the_report_only_counts_them():
+    many = [ROLLBACK] + [{**DECOY, "version": f"email-{i}"} for i in range(7)]
+    changed = next(t for t in _texts(alerts.slack_message(OUTAGE, {**VERDICT, "changes": many}, "https://s"))
+                   if t.startswith("_What changed:_"))
+    assert len(changed.splitlines()) == 1 + alerts.CHANGES_SHOWN + 1 and changed.endswith("…and 3 more")
+
+
+def test_with_no_deploys_the_slack_report_is_as_it_was():
+    handed = {**VERDICT, "answer": None, "escalation": "unsure"}
+    for verdict in (VERDICT, handed):
+        assert alerts.slack_message(OUTAGE, {**verdict, "changes": []}, "https://s") == \
+            alerts.slack_message(OUTAGE, verdict, "https://s")
+
+
+def test_a_deploy_named_by_the_store_cannot_ping_the_channel_or_close_its_code():
+    hostile = {**DECOY, "version": "email-<!channel>`&<https://evil.example|click>", "reason": "<!here> look"}
+    text = json.dumps(alerts.slack_message(OUTAGE, {**VERDICT, "changes": [hostile]}, "https://s"))
+    assert "<!channel>" not in text and "<!here>" not in text and "<https://evil" not in text
+    assert "`email-&lt;!channel&gt;'&amp;&lt;https://evil.example|click&gt;`" in text and "&lt;!here&gt; look" in text
+
+
+def _alert_run(api, monkeypatch, read_deploys):
+    """One alert through the hook, the store's deploys from `read_deploys`; the Slack messages posted."""
+    sample, posted = api.get("/api/sample-incident").json(), []
+    monkeypatch.setattr(notify, "once", lambda key, seconds: True)
+    monkeypatch.setattr(notify, "redis", lambda command: 1)
+    monkeypatch.setattr(app, "_in_background", lambda work: work())
+    monkeypatch.setattr(connect, "fetch_document", lambda source, end: sample)
+    monkeypatch.setattr(connect, "read_deploys", read_deploys)
+    monkeypatch.setattr(investigate, "incident_events", lambda inc, **_: iter([investigate.telemetry_event(inc), VERDICT]))
+    monkeypatch.setattr(notify, "post_slack", lambda message: posted.append(message))
+    assert _hook(api).json()["accepted"]
+    return posted
+
+
+def test_an_alert_says_what_changed_in_slack_and_on_its_incident_page(api, monkeypatch):
+    from tests.test_history import PgOnSqlite
+
+    store, asked = PgOnSqlite(), []
+    monkeypatch.setenv("DATABASE_URL", "postgresql://test")
+    monkeypatch.setattr(history, "connect", lambda: store)
+    # the sample's cache breaks first; the email deploy is the latest, out after cache's and before the alarm
+    deploys = (sim.Deploy("cache", "cache-7d9f8c6b5", 80), sim.Deploy("email", "email-5b6c7d8e9f", 85))
+    posted = _alert_run(api, monkeypatch,
+                        lambda source, end, fetch, services: (asked.append((source.url, services)), deploys)[1])
+    assert len(asked) == 1 and asked[0][0] == "https://p.example" and {"cache", "email"} <= set(asked[0][1])
+    changed = next(t for t in _texts(posted[0]) if t.startswith("_What changed:_")).splitlines()
+    assert changed[1].startswith("• *roll back* `cache` `cache-7d9f8c6b5`")
+    assert changed[2].startswith("• *cleared* `email` `email-5b6c7d8e9f` (latest)")
+    kept = history.get(store, store.conn.execute("SELECT id FROM sherlog_incidents").fetchone()[0])["verdict"]
+    assert [(r["service"], r["status"]) for r in kept["changes"]] == [("email", "cleared"), ("cache", "rollback")]
+    link = re.search(r"<(http[^|]+)\|Tell Sherlog>", json.dumps(posted[0])).group(1)
+    page = api.get(link).text
+    assert "<h2>What changed</h2>" in page
+    assert "<b>cache cache-7d9f8c6b5</b>: roll back" in page and "<b>email email-5b6c7d8e9f</b>: cleared" in page
+
+
+def test_a_store_that_cannot_say_what_changed_still_gets_the_verdict_to_slack(api, monkeypatch, caplog):
+    def broken(*_):
+        raise RuntimeError("kube-state-metrics answered nonsense")
+
+    nothing = _alert_run(api, monkeypatch, lambda *_: ())
+    failed = _alert_run(api, monkeypatch, broken)
+    assert failed == nothing and "What changed" not in json.dumps(failed)
+    assert "the what-changed check failed" in caplog.text

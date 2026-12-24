@@ -14,6 +14,13 @@ import sim
 SLACK_TICKS = 60 // sim.TICK_SECONDS
 WORDS = {"latency_ms": "latency", "error_rate": "error rate", "cpu_pct": "CPU", "memory_mb": "memory"}
 AFTER = "it went out after the outage began, so it cannot have started it"
+# each status as the console's badge says it
+STATUS_WORDS = {"rollback": "roll back", "open": "open", "cleared": "cleared", "after": "after it began"}
+
+
+def when(minutes: float) -> str:
+    """When a deploy went out, against the alarm, as the console says it: '4 min before the alarm'."""
+    return f"{minutes:g} min before the alarm" if minutes >= 0 else f"{-minutes:g} min after the alarm"
 
 
 def began(inc: sim.Incident) -> int | None:

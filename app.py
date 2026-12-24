@@ -769,6 +769,7 @@ def _investigate_outage(outage: alerts.Outage, source: connect.Source, site: str
             events = _enrich(investigate.incident_events(inc, client=_live_client(), model=investigate.AUTO), inc)
             verdict = next((e for e in events if e["type"] == "verdict"), None)
             note = None if verdict else "The investigation ended without a verdict."
+            verdict = _with_changes(inc, verdict, source, end) if verdict else None
     except Exception:
         log.exception("alert investigation failed: %s", outage.key)
         note = "Reading the telemetry or the investigation failed; the server log has the details."
@@ -785,6 +786,23 @@ def _investigate_outage(outage: alerts.Outage, source: connect.Source, site: str
         notify.post_slack(alerts.slack_message(outage, verdict, site, note, link))
     except Exception:
         log.exception("slack report failed: %s", outage.key)
+
+
+def _with_changes(inc: sim.Incident, verdict: dict, source: connect.Source, end: float) -> dict:
+    """The verdict and what changed: the team's recent deploys, read from its store after the verdict and judged
+    (changes.py), under "changes". The verdict as it was when the store names none or cannot be read (logged)."""
+    found = _what_changed(inc, verdict,
+                          lambda: connect.read_deploys(source, end, connect.http_fetch(source), inc.services))
+    return {**verdict, "changes": found[0]["deploys"]} if found else verdict
+
+
+def _changes_list(rows: list[dict]) -> str:
+    """What changed, on the incident page: each recent deploy, newest first, and what the evidence says of it."""
+    esc = html.escape
+    items = "".join(f"<li><b>{esc(r['service'])} {esc(r['version'])}</b>: "
+                    f"{esc(changes.STATUS_WORDS.get(r['status'], r['status']))}, "
+                    f"{esc(changes.when(r['minutes_before_alarm']))}. {esc(r['reason'])}</li>" for r in rows)
+    return f"<h2>What changed</h2><ul>{items}</ul>" if items else ""
 
 
 def _incident_page(record: dict, given: str, saved: bool) -> str:
@@ -809,6 +827,7 @@ def _incident_page(record: dict, given: str, saved: bool) -> str:
             f'{"<p><b>Possible tampering:</b> " + esc(shield.warning(v["tampering"])) + "</p>" if v.get("tampering") else ""}'
             f'{"<p>" + esc((v.get("causes") or [{}])[0].get("reason", "")) + "</p>" if v.get("causes") else ""}'
             f'{"<h2>Why not the others</h2><ul>" + why + "</ul>" if why else ""}'
+            f'{_changes_list(v.get("changes") or [])}'
             f'{"<p>Saved.</p>" if saved else ""}{told}{form}</main></body></html>')
 
 
