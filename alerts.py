@@ -63,8 +63,10 @@ def _code(text: str) -> str:
 
 def slack_message(outage: Outage, verdict: dict | None, site: str, note: str | None = None,
                   link: str | None = None, proof: str | None = None) -> dict:
-    """The verdict as a Slack message: the answer and its proof, or the hand-over and why; drafts marked as drafts."""
-    title = f":rotating_light: {', '.join(outage.names)}"
+    """The verdict as a Slack message: the answer and its proof, or the hand-over and why; drafts marked as drafts.
+    Everything the model or the alert wrote is escaped, so a line planted in the logs cannot make the report ping
+    the channel (<!channel>) or carry a link."""
+    title = f":rotating_light: {_escape(', '.join(outage.names))}"
     if verdict is None:
         body = f"*Sherlog could not investigate this outage.* {note or ''}".strip()
         return {"text": f"{title}: not investigated", "blocks": [_section(f"*{title}*\n{body}")]}
@@ -77,25 +79,25 @@ def slack_message(outage: Outage, verdict: dict | None, site: str, note: str | N
         head = (f"*Root cause: {_code(verdict['answer'])}* · {round(100 * (top.get('confidence') or 0))}% sure · citations "
                 f"checked by code{' · ' + explained if explained else ''}")
     else:
-        head = f"*Handed to a person:* {verdict.get('escalation') or 'no verified answer'}."
+        head = f"*Handed to a person:* {_escape(verdict.get('escalation') or 'no verified answer')}."
         if top:
             head += f"\nFirst suspect: {_code(top['service'])} ({round(100 * (top.get('confidence') or 0))}% sure)."
     blocks = [_section(f"*{title}*\n{head}")] + ([_section(proof)] if proof else [])
     if verdict.get("tampering"):
         blocks.append(_section(f":warning: *Possible tampering:* {shield.warning(verdict['tampering'])}"))
     if top and top.get("reason"):
-        blocks.append(_section(f"_Why:_ {top['reason']}"))
+        blocks.append(_section(f"_Why:_ {_escape(top['reason'])}"))
     why_not = verdict.get("why_not") or {}
     if why_not:
-        blocks.append(_section("_Why not the others:_\n" + "\n".join(f"• {_code(s)}: {r}" for s, r in why_not.items())))
+        blocks.append(_section("_Why not the others:_\n" + "\n".join(f"• {_code(s)}: {_escape(r)}" for s, r in why_not.items())))
     if verdict.get("changes"):
         blocks.append(_section(_what_changed(verdict["changes"])))
     if verdict.get("ticket_note"):
-        blocks.append(_section(f"_Ticket note (draft):_ {verdict['ticket_note']}"))
+        blocks.append(_section(f"_Ticket note (draft):_ {_escape(verdict['ticket_note'])}"))
     if verdict.get("customer_update"):
         flags = verdict.get("update_flags") or []
         warn = f"\n:warning: Check before sending: {'; '.join(flags)}." if flags else ""
-        blocks.append(_section(f"_Customer update (draft for a person to send):_ {verdict['customer_update']}{warn}"))
+        blocks.append(_section(f"_Customer update (draft for a person to send):_ {_escape(verdict['customer_update'])}{warn}"))
     ask = f" · Was this right? <{link}|Tell Sherlog>" if link else ""
     blocks.append({"type": "context", "elements": [{"type": "mrkdwn", "text": f"Sherlog · {site}{ask}"}]})
     summary = f"{title}: {verdict.get('answer') or 'handed to a person'}"

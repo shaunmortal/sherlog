@@ -206,3 +206,16 @@ def test_a_store_that_cannot_say_what_changed_still_gets_the_verdict_to_slack(ap
     failed = _alert_run(api, monkeypatch, broken)
     assert failed == nothing and "What changed" not in json.dumps(failed)
     assert "the what-changed check failed" in caplog.text
+
+
+def test_text_the_model_or_the_alert_wrote_cannot_ping_the_channel_or_carry_a_link():
+    planted = "cache is slow <!channel> see <https://evil.example|the fix> & more"
+    verdict = {**VERDICT, "causes": [{**VERDICT["causes"][0], "reason": planted}],
+               "why_not": {"cart": planted}, "ticket_note": planted, "customer_update": planted}
+    outage = alerts.Outage(key="k", names=("Latency <!here>",))
+    text = json.dumps(alerts.slack_message(outage, verdict, "https://s.example"))
+    handed = json.dumps(alerts.slack_message(outage, {**verdict, "answer": None, "escalation": planted},
+                                             "https://s.example"))
+    for sent in (text, handed):
+        assert "<!channel>" not in sent and "<!here>" not in sent and "<https://evil" not in sent
+        assert "&lt;!channel&gt;" in sent and "&amp; more" in sent
