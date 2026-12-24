@@ -94,9 +94,13 @@ def instant(query: str, at: float) -> dict:
 
 
 def fetch(url: str, at: float):
-    """connect.Fetch for the demo store, answered in-process (no request to the server's own address)."""
-    params = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
+    """connect.Fetch for the demo store, answered in-process (no request to the server's own address): a query_range
+    URL by `answer`, an instant query's by `instant`."""
+    parts = urllib.parse.urlsplit(url)
+    params = urllib.parse.parse_qs(parts.query)
     get = lambda k: params.get(k, [""])[0]  # noqa: E731
+    if parts.path.endswith("/api/v1/query"):
+        return instant(get("query"), at)
     return answer(get("query"), float(get("start")), float(get("end")), at)
 
 

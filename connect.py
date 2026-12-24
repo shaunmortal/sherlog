@@ -14,7 +14,9 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import logging
 import os
+import re
 import socket
 import urllib.error
 import urllib.parse
@@ -25,12 +27,18 @@ from dataclasses import dataclass, field
 import promdoc
 import sim
 
+log = logging.getLogger("sherlog")
+
 QUERY_TIMEOUT_SECONDS = 15
 MAX_ANSWER_BYTES = 5_000_000          # one query's answer; ten minutes of a few dozen series is far less
 STEP_SECONDS = sim.TICK_SECONDS
 WINDOW_SECONDS = sim.WINDOW_TICKS * sim.TICK_SECONDS
 
-Fetch = Callable[[str], dict]         # a query_range URL -> its parsed JSON answer
+Fetch = Callable[[str], dict]         # a query_range (or instant query) URL -> its parsed JSON answer
+DEPLOY_QUERY = "kube_replicaset_created"  # kube-state-metrics: when each ReplicaSet was made, unix seconds
+DEPLOY_LOOKBACK_SECONDS = 3600            # a ReplicaSet made in the hour before the incident's end is a recent deploy
+MAX_DEPLOYS = 20                          # the newest this many are kept, whatever the store sends
+_REPLICASET = re.compile(r"[a-z0-9]([-a-z0-9]*[a-z0-9])?")  # a Kubernetes name: <deployment>-<pod-template-hash>
 # A team's CPU is summed over its instances and cores, so it passes 100%, and its CPU and memory are not on the
 # simulator's scale. Under names of their own they get no cap and the noise floor of an upload's own metric (1% of
 # the level, sim.std_floor), not the simulator's fixed one. Sherlog's demo store serves the simulator: it keeps them.
@@ -145,6 +153,37 @@ def safe_fetch(source: Source) -> Fetch:
         return json.loads(body)
 
     return get
+
+
+def instant_url(source: Source, promql: str, at: float) -> str:
+    return f"{source.url}/api/v1/query?{urllib.parse.urlencode({'query': promql, 'time': f'{at:.3f}'})}"
+
+
+def read_deploys(source: Source, end: float, fetch: Fetch, services: tuple[str, ...]) -> tuple[sim.Deploy, ...]:
+    """The recent deploys of these services, from kube-state-metrics: each ReplicaSet made in the hour before `end`
+    whose Deployment, the name before its pod-template-hash, is one of `services`; its name is the version. Best effort:
+    () when the store does not answer, or knows no such ReplicaSet (no kube-state-metrics, other names)."""
+    try:
+        result = fetch(instant_url(source, DEPLOY_QUERY, end))["data"]["result"]
+    except Exception as exc:  # a store that cannot say what changed changes nothing else
+        log.warning("no deploys read from %s: %s", source.url, exc)
+        return ()
+    found = {d for r in result if (d := _deploy(r, end, services))} if isinstance(result, list) else set()
+    return tuple(sorted(found, key=lambda d: d.tick)[-MAX_DEPLOYS:])
+
+
+def _deploy(series: object, end: float, services: tuple[str, ...]) -> sim.Deploy | None:
+    """One series of the answer as a recent deploy of one of `services`, or None."""
+    try:
+        name, made = series["metric"]["replicaset"], float(series["value"][1])
+    except (KeyError, TypeError, ValueError, IndexError):
+        return None
+    if not isinstance(name, str) or not _REPLICASET.fullmatch(name) or not end - DEPLOY_LOOKBACK_SECONDS <= made <= end:
+        return None
+    service = name.rsplit("-", 1)[0]
+    if service not in services:
+        return None
+    return sim.Deploy(service, name, sim.WINDOW_TICKS - 1 - round((end - made) / sim.TICK_SECONDS))
 
 
 def fetch_document(source: Source, end: float, fetch: Fetch | None = None) -> dict:

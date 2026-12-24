@@ -3,14 +3,20 @@ person, or out after the outage began. In hard mode the latest deploy is the dec
 import dataclasses
 import hashlib
 import json
+import time
 
 import pytest
+from fastapi.testclient import TestClient
 
 import app
 import changes
+import connect
+import demoprom
 import investigate
 import sim
+from tests.test_sources import jobs  # noqa: F401  live mode, shared state and jobs run at once
 
+DEMO = "https://sherlog-jade.vercel.app" + demoprom.PATH
 DEPLOYS_PER_OUTAGE = {False: (2, 3), True: (3, 4)}  # the broken service's, one or two harmless, and hard mode's decoy
 HARD = [("db", "latency", 1234), ("cache", "memory", 42), ("currency", "latency", 314159)]
 # sha256 of each outage's series, logs, onset and decoy, pinned on e0368e7, before the shop had deploys: they are drawn
@@ -157,3 +163,52 @@ def test_a_hard_replay_shows_what_changed_between_its_verdict_and_its_truth():
     record = app._replays()[number - 1]["record"]
     latest = events[kinds.index("changes")]["deploys"][0]
     assert latest["latest"] and latest["service"] == record["truth"]["decoy"]
+
+
+# --- a team's store: kube-state-metrics' ReplicaSets ----------------------------------------------------------------
+
+def test_the_demo_stores_replicasets_become_the_deploy_of_the_hours_broken_service():
+    at = 1_765_000_000.0
+    source = connect.Source(url=DEMO, queries=demoprom.QUERIES, simulated=True)
+    deploys = connect.read_deploys(source, at, lambda url: demoprom.fetch(url, at), sim.SERVICES)
+    root, fault, seed = demoprom.scenario(at)
+    onset = sim.simulate(root, fault, seed).onset
+    # the one made shortly before the fault; every service's ReplicaSet from days ago is no recent deploy
+    assert [(d.service, d.tick) for d in deploys] == [(root, onset - demoprom.DEPLOY_LEAD_SECONDS // sim.TICK_SECONDS)]
+    assert deploys[0].version.startswith(f"{root}-")
+
+
+@pytest.mark.parametrize("answer", [
+    {"status": "success", "data": {"resultType": "vector", "result": []}},       # no kube-state-metrics
+    {"status": "error"}, {"data": {"result": 5}}, "not json",                    # an answer that is not one
+    {"data": {"result": [{"metric": {"replicaset": "payment-7c9f"}, "value": [0, "nan"]},
+                         {"metric": {"replicaset": "Payment-<b>"}, "value": [0, "1765000000"]},
+                         {"metric": {"replicaset": "billing-7c9f"}, "value": [0, "1765000000"]},
+                         {"metric": {}, "value": [0, "1765000000"]}, ["not", "a", "series"]]}},
+])
+def test_a_store_that_cannot_say_what_changed_gives_no_deploys_and_never_raises(answer):
+    source = connect.Source(url="https://prom.example.com", queries={})
+    assert connect.read_deploys(source, 1_765_000_000.0, lambda url: answer, sim.SERVICES) == ()
+
+    def unreachable(url):
+        raise OSError("connection refused")
+
+    assert connect.read_deploys(source, 1_765_000_000.0, unreachable, sim.SERVICES) == ()
+
+
+def test_a_job_from_the_demo_store_says_what_changed_after_its_verdict(jobs, monkeypatch):
+    end = time.time()
+    root = demoprom.truth(end)["root"]
+
+    def names_the_root(inc, **_):
+        yield investigate.telemetry_event(inc)
+        yield {"type": "verdict", "answer": root, "causes": [{**_top(root), "evidence": ["c0"]}], "escalation": None}
+
+    monkeypatch.setattr(investigate, "incident_events", names_the_root)
+    api = TestClient(app.app)
+    started = api.post("/api/jobs/investigate-source", json={"source": {"url": DEMO}, "end": end})
+    assert started.status_code == 202, started.text
+    assert set(started.json()) == {"job", "demo", "end"}  # the answer itself is as it was
+    events = api.get("/api/jobs/events", params={"job": started.json()["job"], "start": 0}).json()["events"]
+    assert [e["type"] for e in events][-3:] == ["verdict", "changes", "agent_end"]
+    assert [(d["service"], d["status"]) for d in events[-2]["deploys"]] == [(root, "rollback")]

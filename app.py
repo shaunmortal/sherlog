@@ -1005,8 +1005,10 @@ async def job_investigate(request: Request) -> dict:
     return _start_job(request, byo.to_incident(body.incident), body.model)
 
 
-def _start_job(request: Request, incident: sim.Incident, model: str) -> dict:
-    """Start an investigation in the background and hand back its signed job token, after the live checks."""
+def _start_job(request: Request, incident: sim.Incident, model: str,
+               read_deploys: Callable[[], tuple[sim.Deploy, ...]] | None = None) -> dict:
+    """Start an investigation in the background and hand back its signed job token, after the live checks.
+    `read_deploys` is asked for the recent deploys in the background, after the verdict (see _enrich)."""
     if incident.alarm is None:
         raise HTTPException(422, "No alarm fired in this telemetry, so there is nothing to investigate.")
     if paused := _model_refusal(model):
@@ -1017,7 +1019,7 @@ def _start_job(request: Request, incident: sim.Incident, model: str) -> dict:
     job = secrets.token_urlsafe(16)
     events = investigate.incident_events(incident, client=_live_client(),
                                          model=investigate.MODELS.get(model, investigate.AUTO))
-    untold = _enrich((e for e in events if e["type"] != "truth"), incident)
+    untold = _enrich((e for e in events if e["type"] != "truth"), incident, read_deploys)
     _in_background(lambda: _push_events(_job_key(job), untold))
     return {"job": chaoslab.sign({"job": job}, _lab_secret())}
 
@@ -1047,6 +1049,21 @@ def _is_demo_store(url: str, request: Request) -> bool:
     return parts.path == demoprom.PATH and parts.hostname in {request.url.hostname, "sherlog-jade.vercel.app"}
 
 
+def _store_reader(request: Request, body: SourceRequest, end: float) -> tuple[connect.Source, connect.Fetch, bool]:
+    """The named store and how to query it, (source, fetch, demo): Sherlog's own demo store is answered in-process, as
+    it is at `end`; any other needs the partner key, since the server fetches it."""
+    if _is_demo_store(body.source.url, request):
+        source = connect.Source(url=body.source.url, queries=demoprom.QUERIES, simulated=True)
+        return source, (lambda url: demoprom.fetch(url, end)), True
+    if _partner_site(request) is None:
+        raise HTTPException(403, "Only a trusted integration may name its own store; try Sherlog's demo store.")
+    try:
+        source = connect.source_from_request(body.source.url, body.source.config, body.source.token)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+    return source, connect.safe_fetch(source), False
+
+
 async def _store_document(request: Request, body: SourceRequest) -> tuple[dict, float, bool]:
     """The incident document for the 10 minutes before `end`, read from the named store: (doc, end, demo).
     Sherlog's own demo store is answered in-process; any other needs the partner key, since the server fetches it."""
@@ -1054,17 +1071,7 @@ async def _store_document(request: Request, body: SourceRequest) -> tuple[dict, 
     end = now if body.end is None else body.end
     if not now - SOURCE_LOOKBACK_SECONDS <= end <= now + SOURCE_CLOCK_SKEW_SECONDS:
         raise HTTPException(422, "end must be within the last day.")
-    if _is_demo_store(body.source.url, request):
-        source = connect.Source(url=body.source.url, queries=demoprom.QUERIES, simulated=True)
-        fetch, demo = (lambda url: demoprom.fetch(url, end)), True
-    else:
-        if _partner_site(request) is None:
-            raise HTTPException(403, "Only a trusted integration may name its own store; try Sherlog's demo store.")
-        try:
-            source = connect.source_from_request(body.source.url, body.source.config, body.source.token)
-        except ValueError as exc:
-            raise HTTPException(422, str(exc)) from None
-        fetch, demo = connect.safe_fetch(source), False
+    source, fetch, demo = _store_reader(request, body, end)
     try:
         doc = await asyncio.to_thread(connect.fetch_document, source, end, fetch)
     except (ValueError, OSError) as exc:
@@ -1157,7 +1164,11 @@ async def job_investigate_source(request: Request) -> dict:
         raise HTTPException(503, "This server keeps no shared state, so it cannot run jobs.")
     body = await _read_capped(request, SourceRequest)
     doc, end, demo = await _store_document(request, body)
-    started = _start_job(request, byo.to_incident(byo.IncidentDoc.model_validate(doc)), body.model)
+    incident = byo.to_incident(byo.IncidentDoc.model_validate(doc))
+    source, fetch, _ = _store_reader(request, body, end)
+    # the store's deploys are read in the background, after the verdict: this answer comes back no later than before
+    started = _start_job(request, incident, body.model,
+                         lambda: connect.read_deploys(source, end, fetch, incident.services))
     return {**started, "demo": demo, "end": end}
 
 
