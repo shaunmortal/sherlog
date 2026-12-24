@@ -97,8 +97,9 @@ def test_replay_blast_radius_and_rollback_match_the_pinned_checks(pinned):
     replayed = app.replay(number)
 
     assert _replay_checks(number, replayed) == pinned
-    # a replay only adds to the recorded events, it never changes one
-    assert [{k: v for k, v in e.items() if k not in ENRICHED} for e in replayed] == record["events"]
+    # a replay only adds to the recorded events, it never changes one: fields, and what changed after the verdict
+    assert [{k: v for k, v in e.items() if k not in ENRICHED} for e in replayed if e["type"] != "changes"] == \
+        record["events"]
     if pinned["blast"]:
         assert pinned["blast"]["service"] == pinned["rollback"]["service"] == record["truth"]["ai_answer"]
 

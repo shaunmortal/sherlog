@@ -254,9 +254,9 @@ def test_break_is_429_with_the_reason_once_the_day_is_used_up(api, fake_agent, m
 
 def test_live_stream_is_sse_lines_that_end_in_a_checked_verdict(api, fake_agent):
     events = _events(api.post("/api/break", json=BREAK))
-    assert [e["type"] for e in events] == ["telemetry", "thinking", "verdict"]
+    assert [e["type"] for e in events] == ["telemetry", "thinking", "verdict", "changes"]  # what changed: changes.py
     assert set(events[0]["rest"]) == set(sim.SERVICES)            # the charts keep running after the cut-off
-    assert events[-1]["blast"]["service"] == BREAK["service"]   # the answer's blast-radius check rides along
+    assert events[-2]["blast"]["service"] == BREAK["service"]   # the answer's blast-radius check rides along
 
 
 def test_live_runs_use_a_client_that_gives_up_on_a_stuck_call(api, live, monkeypatch):
@@ -288,7 +288,7 @@ def test_an_api_error_mid_investigation_is_an_error_event_and_the_stream_still_e
                                                        input={"service": "checkout"})])
     monkeypatch.setattr(anthropic, "Anthropic", lambda **_: _times_out_after(read_logs))
     events = _events(api.post("/api/break", json=BREAK))
-    assert [e["type"] for e in events] == ["telemetry", "tool", "tool", "error", "verdict", "truth"]
+    assert [e["type"] for e in events] == ["telemetry", "tool", "tool", "error", "verdict", "changes", "truth"]
     assert events[3]["message"] == investigate._api_error_message(anthropic.APITimeoutError(request=None))
     assert events[4]["answer"] is None and events[4]["escalation"].startswith("investigation failed")
 

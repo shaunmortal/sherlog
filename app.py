@@ -36,6 +36,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 import alerts
 import bench
 import byo
+import changes
 import chaoslab
 import connect
 import demoprom
@@ -337,9 +338,11 @@ def _sse(events: Iterator[dict]) -> Iterator[str]:
         yield f"data: {json.dumps({'type': 'error', 'message': STREAM_FAILED})}\n\n"
 
 
-def _enrich(events: Iterator[dict], inc: sim.Incident) -> Iterator[dict]:
+def _enrich(events: Iterator[dict], inc: sim.Incident,
+            read_deploys: Callable[[], tuple[sim.Deploy, ...]] | None = None) -> Iterator[dict]:
     """Add what the console shows but the agent never sees: the telemetry after the agent's cut-off (so the
-    charts keep running while it investigates), and the blast-radius and rollback checks of its answer."""
+    charts keep running while it investigates), the blast-radius and rollback checks of its answer, and after the
+    verdict, what changed: the recent deploys, the incident's own or `read_deploys()`'s, each judged (changes.py)."""
     rest = {s: {m: inc.series[s][m][inc.now + 1:] for m in inc.measured[s]} for s in inc.services}
     for event in events:
         if event["type"] == "telemetry":
@@ -352,8 +355,21 @@ def _enrich(events: Iterator[dict], inc: sim.Incident) -> Iterator[dict]:
                 checked = {**checked, "blast": investigate.blast_radius(inc, event["answer"]), **rollback,
                            "why_not": investigate.why_not(inc, event["answer"], event.get("causes") or [])}
             yield {**event, **checked}
+            yield from _what_changed(inc, event, read_deploys)
         else:
             yield event
+
+
+def _what_changed(inc: sim.Incident, verdict: dict,
+                  read_deploys: Callable[[], tuple[sim.Deploy, ...]] | None) -> list[dict]:
+    """The "changes" event after the verdict, when there were deploys. It only adds to the stream: if it fails, that is
+    logged and the stream goes on as it was."""
+    try:
+        deploys = read_deploys() if read_deploys else inc.deploys
+        return [changes.event(inc, deploys, verdict)] if deploys and inc.alarm is not None else []
+    except Exception:
+        log.exception("the what-changed check failed")
+        return []
 
 
 def _live_client() -> anthropic.Anthropic:

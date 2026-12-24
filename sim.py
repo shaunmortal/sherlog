@@ -37,6 +37,9 @@ DECOY_LINES = {
     "cpu_pct": "nightly batch job running: reindexing, worker pool busy",
     "memory_mb": "cache warm-up: loading entries into memory",
 }
+DEPLOY_LEAD_TICKS = (12, 48)  # the broken service went out 1 to 4 minutes before its fault began
+HARMLESS_DEPLOYS = (1, 2)     # other services that went out earlier and broke nothing
+HARMLESS_AGE_TICKS = 720      # those went out up to an hour before the fault
 
 # caller -> {callee: share of the caller's requests that make this call}
 CALLS: dict[str, dict[str, float]] = {
@@ -124,6 +127,13 @@ class LogLine:
 
 
 @dataclass(frozen=True)
+class Deploy:
+    service: str
+    version: str
+    tick: int  # when it went out; before the window's first reading is a negative tick
+
+
+@dataclass(frozen=True)
 class Incident:
     root: str | None
     fault: str | None
@@ -138,6 +148,8 @@ class Incident:
     metrics: tuple[str, ...] = METRICS
     # every service measures its own latency and errors (Sherlog's lab), so the agent gets the harm rule
     self_measured: bool = False
+    # what went out before the outage, oldest first; the agent never sees them (changes.py reads them after it)
+    deploys: tuple[Deploy, ...] = ()
 
     @cached_property
     def services(self) -> tuple[str, ...]:
@@ -263,6 +275,7 @@ def simulate(root: str | None, fault: str | None, seed: int, hard: bool = False,
     noise = {s: _noise(rng, s) for s in SERVICES}
     decoy = _decoy(rng, root, onset) if hard and root is not None else None
     truth = _truth(root, fault, onset, decoy)
+    deploys = _deploys(seed, root, onset, decoy.service if decoy else None)
     if rolled_back is None:
         seen = truth
     else:
@@ -278,7 +291,24 @@ def simulate(root: str | None, fault: str | None, seed: int, hard: bool = False,
     # ponytail: a rollback re-measures the metrics only (logs come last, so skipping them moves no draw);
     # re-simulate the logs too if a rolled-back outage is ever shown to the agent
     logs = () if rolled_back else _logs(rng, root, fault, onset, truth, complain, decoy)
-    return Incident(root, fault, seed, onset, series, logs, decoy.service if decoy else None)
+    return Incident(root, fault, seed, onset, series, logs, decoy.service if decoy else None, deploys=deploys)
+
+
+def _deploys(seed: int, root: str | None, onset: int, decoy: str | None) -> tuple[Deploy, ...]:
+    """The shop's recent deploys: the broken service's shortly before its fault, one or two harmless ones of other
+    services earlier, and in hard mode the decoy's, closest of all to the fault, so blaming the latest deploy blames
+    the decoy. Drawn from a stream of their own, so every seed's telemetry and logs stay exactly as they were."""
+    rng = random.Random(f"deploys:{seed}")
+    lead = rng.randint(*DEPLOY_LEAD_TICKS)
+    broken = (Deploy(root, _version(rng), onset - lead),) if root else ()
+    decoyed = (Deploy(decoy, _version(rng), onset - rng.randint(1, lead - 1)),) if decoy else ()
+    others = rng.sample([s for s in SERVICES if s not in (root, decoy)], rng.randint(*HARMLESS_DEPLOYS))
+    harmless = tuple(Deploy(s, _version(rng), onset - rng.randint(lead + 1, HARMLESS_AGE_TICKS)) for s in others)
+    return tuple(sorted((*broken, *decoyed, *harmless), key=lambda d: d.tick))
+
+
+def _version(rng: random.Random) -> str:
+    return f"v{rng.randint(1, 4)}.{rng.randint(0, 19)}.{rng.randint(0, 9)}"
 
 
 def _truth(root: str | None, fault: str | None, onset: int, decoy: Decoy | None) -> tuple[dict, ...]:
