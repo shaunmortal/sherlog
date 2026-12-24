@@ -307,6 +307,8 @@
   .changes li:first-child { padding-top: 0; border-top: 0; }
   .c-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .yes { color: var(--ok); } .no { color: var(--bad); } .score .yes, .score .no { display: inline-block; } .muted { color: var(--muted); } .small { font-size: 12px; }
+  /* the incident report's two buttons, under the verdict's banner */
+  .report { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
 
   /* ---- evidence ---- */
   .evidence { max-width: 1000px; margin: 0 auto; padding: 44px 22px 64px; }
@@ -576,8 +578,10 @@ let fastForward = false;           // Skip to verdict: the rest of the recording
 // the flight log and verdict as the page first shows them, for when the console holds no outage again
 const BLANK = { log: $('#log').firstElementChild.cloneNode(true), verdict: $('#verdict').firstElementChild.cloneNode(true) };
 
+// events: what the incident report is built from; where: the run's place in the report's title line; at: when it began
 function freshState() {
-  return { running: false, incident: false, health: {}, guess: null, ai: null, root: null, verdictShown: false, investigator: 'Claude' };
+  return { running: false, incident: false, health: {}, guess: null, ai: null, root: null, verdictShown: false, investigator: 'Claude',
+    events: [], where: '', at: new Date() };
 }
 
 /** Errors go to the alert line, read out at once; everything else to the polite status line. */
@@ -1114,10 +1118,11 @@ function logItem(kind, title, detail) {
   log.scrollTop = log.scrollHeight;
 }
 
+const toolCall = (ev) => `${ev.name}(${Object.values(ev.args || {}).join(', ')})`;
+
 function logTool(ev) {
   const [, ...rest] = ev.text.split('\n');
-  const args = Object.values(ev.args || {}).join(', ');
-  const name = ev.id === 'c0' ? 'top anomalies (sent with the alert)' : `${ev.name}(${args})`;
+  const name = ev.id === 'c0' ? 'top anomalies (sent with the alert)' : toolCall(ev);
   logItem(ev.error ? 'error' : 'tool', [el('span', { class: 'cid' }, ev.id), name], rest.join('\n'));
   announce(`${ev.error ? 'Tool call failed' : 'Tool call'} ${ev.id}: ${name}`);
 }
@@ -1163,7 +1168,11 @@ function renderVerdict(v) {
     ? el('p', { class: 'muted small' }, `${(v.route ?? [v.model ?? META.model]).join(' → ')} · ${v.calls} tool calls · ${v.usage.model_calls} model calls · ${(v.usage.input_tokens + v.usage.output_tokens).toLocaleString()} tokens`)
     : null;
   const rollback = rollbackNote(v.rollback);
-  $('#verdict').replaceChildren(banner, tampering || '', blastNote(v.blast) ?? '', rollback ?? '', v.causes.length ? suspects : el('p', { class: 'empty' }, 'No suspects were submitted.'), notes, usage ?? '');
+  // built when pressed, so it holds what came after the verdict too: what changed, the truth, a real rollback
+  const report = el('div', { class: 'report' },
+    el('button', { type: 'button', class: 'pause', onclick: copyReport }, 'COPY REPORT'),
+    el('button', { type: 'button', class: 'pause', onclick: downloadReport }, 'DOWNLOAD .MD'));
+  $('#verdict').replaceChildren(banner, report, tampering || '', blastNote(v.blast) ?? '', rollback ?? '', v.causes.length ? suspects : el('p', { class: 'empty' }, 'No suspects were submitted.'), notes, usage ?? '');
   setAgent(watching());
   announce(v.answer ? `Verdict: root cause ${v.answer}, ${top.fault_type}, ${pct(top.confidence)} confident, citations verified.`
     : `Verdict: escalated to a human. ${v.escalation}`);
@@ -1269,13 +1278,14 @@ function noteCard(title, text, flags = []) {
 
 // what the evidence says of each recent deploy (changes.py): the badge's word says it, not its colour alone
 const DEPLOY_STATUS = { rollback: ['bad', 'roll back'], open: ['warn', 'open'], cleared: ['ok', 'cleared'], after: ['ok', 'after it began'] };
+const deployWord = (d) => DEPLOY_STATUS[d.status]?.[1] ?? d.status;
+const when = (m) => (m >= 0 ? `${m} min before the alarm` : `${-m} min after the alarm`);
+const sentence = (text) => `${text[0].toUpperCase()}${text.slice(1)}.`;
 
 /** What changed? The deploys before the outage, newest first, each judged after the verdict: roll it back, cleared,
     still open for a person, or out after the outage began. Sits above the suspects. */
 function renderChanges(c) {
   if (!c.deploys?.length) return;
-  const when = (m) => (m >= 0 ? `${m} min before the alarm` : `${-m} min after the alarm`);
-  const sentence = (text) => `${text[0].toUpperCase()}${text.slice(1)}.`;
   const box = el('div', { class: 'note-card changes' }, el('h3', {}, 'What changed?'),
     el('ul', { 'aria-label': 'Recent deploys, newest first' }, c.deploys.map((d) => {
       const [tone, word] = DEPLOY_STATUS[d.status] ?? ['', d.status];
@@ -1290,7 +1300,7 @@ function renderChanges(c) {
   const suspects = $('#verdict').querySelector(':scope > .suspects, :scope > .empty');
   if (suspects) suspects.before(box); else $('#verdict').append(box);
   announce(`What changed: ${c.deploys.map((d) => `${d.service} ${d.version}${d.latest ? ', the latest deploy' : ''}, ` +
-    `${(DEPLOY_STATUS[d.status] ?? [])[1] ?? d.status}`).join('; ')}.`);
+    `${deployWord(d)}`).join('; ')}.`);
   enter([box], { duration: 600, easing: 'quint', y: 8 });
 }
 
@@ -1316,9 +1326,195 @@ function renderTruth(t) {
   enter(board.querySelectorAll('td:last-child > span'), { delay: 250, stagger: 160, duration: 600, easing: 'spring', y: 0, scale: .5 });  // you, agent, no AI: one by one
 }
 
+// ---- the incident report: Markdown for a team's tracker, from the events this run received ---------------------
+// Nothing in it is recomputed and no model is asked. Service names, versions, tool calls and the agent's words are
+// untrusted (an upload's, or steered by its logs), so each goes through mdCode or mdText.
+
+const REPORTED = new Set(['telemetry', 'tool', 'handoff', 'verdict', 'changes', 'truth', 'real_rollback', 'duel']);
+const COPIED_MS = 2000;       // how long Copy report says it copied
+const BLOB_KEEP_MS = 30_000;  // the download's address outlives the click that starts it
+
+/** Untrusted text as a code span on one line: nothing in it is read as Markdown, and its backticks cannot end it. */
+function mdCode(value) {
+  const text = String(value).replace(/\s+/g, ' ').trim();
+  const fence = '`'.repeat(Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length)) + 1);
+  const pad = /^`|`$/.test(text) ? ' ' : '';
+  return `${fence}${pad}${text}${pad}${fence}`;
+}
+
+/** Untrusted prose on one line, every character Markdown acts on escaped. GitHub links addresses and @mentions
+    after rendering, past any escape, so prose holding one is quoted as code instead. */
+function mdText(value) {
+  const text = String(value).replace(/\s+/g, ' ').trim();
+  if (/:\/\/|www\.|@/i.test(text)) return mdCode(text);
+  return text.replace(/[\\`*_[\]<>&|~$#]/g, '\\$&').replace(/^[-+=]/, '\\$&').replace(/^(\d+)([.)])/, '$1\\$2');
+}
+
+const mdNames = (services) => services.map(mdCode).join(', ');
+const mdDeploy = (d) => `${mdCode(d.service)} ${mdCode(d.version)}`;
+
+/** A section as a list under its heading, or nothing when the run has no data for it. */
+function mdSection(title, items, intro = '') {
+  const list = items.filter(Boolean).map((item) => `- ${item}`);
+  return list.length ? [`## ${title}`, intro, list.join('\n')].filter(Boolean).join('\n\n') : '';
+}
+
+/** Seconds from the alarm, as a person says them. */
+function fromAlarm(seconds) {
+  const s = Math.abs(seconds);
+  return seconds === 0 ? 'At the alarm' : `${s < 60 ? `${Math.round(s)} s` : `${(s / 60).toFixed(1)} min`} ${seconds < 0 ? 'before' : 'after'} the alarm`;
+}
+
+/** The blameless incident report as Markdown. `run` is the console's state: its events, where it ran and when. */
+function incidentReport({ events, where, at, running }) {
+  const last = (type) => events.findLast((e) => e.type === type);
+  const run = { events, v: last('verdict'), tel: last('telemetry'), changes: last('changes'), truth: last('truth'),
+    real: last('real_rollback'), duel: last('duel') };
+  const { v } = run;
+  const title = `# Incident: ${v.answer ? mdCode(v.answer) : 'handed to a person'} · ${at.toISOString().slice(0, 16).replace('T', ' ')} UTC · ${where}`;
+  const by = `Investigated by ${(v.route ?? [v.model ?? META.model]).map(mdCode).join(', then ')}` +
+    `${v.calls == null ? '' : ` with ${Number(v.calls)} tool calls`}.` +
+    (running ? ' The run was still going when this report was made, so what came after is not in it.' : '');
+  return [title, by, reportSummary(run), reportTimeline(run), reportCause(run), reportBlast(run), reportChanges(run),
+    reportProof(run), reportFollowUps(run), '---', 'Generated by Sherlog from checked evidence; no extra AI call.']
+    .filter(Boolean).join('\n\n') + '\n';
+}
+
+function reportSummary({ v, changes, real }) {
+  const top = v.causes[0];
+  const verdict = v.answer
+    ? `Sherlog named ${mdCode(v.answer)} as the root cause (${mdText(top.fault_type)}, ${pct(top.confidence)} confident), and its citations passed the check.`
+    : `Sherlog named no root cause and handed the incident to a person: ${mdText(v.escalation)}.` +
+      (top ? ` Its top suspect was ${mdCode(top.service)}, ${pct(top.confidence)} confident.` : '');
+  const back = changes?.deploys.find((d) => d.status === 'rollback');
+  const latest = changes?.deploys.find((d) => d.latest && d !== back);
+  const deploys = [back && `roll back ${mdDeploy(back)}`, latest && `the latest, ${mdDeploy(latest)}, is marked ${mdText(deployWord(latest))}`];
+  const proof = [v.rollback && `Replaying the outage with ${mdCode(v.rollback.service)} rolled back ${v.rollback.proves ? 'clears it' : 'does not clear it'}.`,
+    real && `Rolling ${mdCode(real.service)} back on the real system ${real.proves ? 'stopped the outage' : 'did not stop the outage'}.`];
+  const text = [verdict, (back || latest) && `Of the recent deploys, ${deploys.filter(Boolean).join('; ')}.`, ...proof];
+  return `## Summary\n\n${text.filter(Boolean).join(' ')}`;
+}
+
+function reportTimeline({ events, v, tel, changes, real }) {
+  const tick = tel?.tick_seconds ?? TICK_SECONDS;
+  const timed = tel?.alarm == null ? ['The agent was called with no alarm: no metric crossed the alarm line'] : [
+    ...(changes?.deploys ?? []).map((d) => [-d.minutes_before_alarm * 60, when(d.minutes_before_alarm),
+      `${mdDeploy(d)} deployed${d.latest ? ', the latest deploy' : ''}`]),
+    changes?.began != null && [(changes.began - changes.alarm) * tick, null, 'the outage began (the first of the readings that set off the alarm)'],
+    [0, null, `the alarm fired (a metric stayed ${ALARM_Z} standard deviations above normal)`],
+    [(tel.now - tel.alarm) * tick, null, 'the agent was called, with the telemetry up to here'],
+  ].filter(Boolean).sort((a, b) => a[0] - b[0]).map(([s, label, text]) => `${label ?? fromAlarm(s)}: ${text}`);
+  const steps = events.filter((e) => e.type === 'tool' || e.type === 'handoff').map((e) => (e.type === 'handoff'
+    ? `Hand-over: ${mdCode(e.from)}'s answer does not stand (${mdText(e.reason)}); ${mdCode(e.to)} starts over`
+    : `Tool call ${mdText(e.id)}: ${mdCode(toolCall(e))}${e.id === 'c0' ? ', sent with the alert' : ''}${e.error ? ', failed' : ''}`));
+  return mdSection('Timeline', [...timed, ...steps,
+    v.answer ? `Verdict: root cause ${mdCode(v.answer)}, ${pct(v.causes[0].confidence)} confident` : 'Verdict: handed to a person',
+    v.rollback && `Rollback test: rolling ${mdCode(v.rollback.service)} back ${v.rollback.proves ? 'clears' : 'does not clear'} the outage`,
+    real && `Real rollback: rolling ${mdCode(real.service)} back on the real system ${real.proves ? 'stopped' : 'did not stop'} the outage`,
+  ], "Times are relative to the alarm; the agent's steps follow in order.");
+}
+
+function reportCause({ v }) {
+  const [top, ...others] = v.causes;
+  const suspect = top && `${mdCode(top.service)}, fault type ${mdText(top.fault_type)}, ${pct(top.confidence)} confident`;
+  return mdSection('Root cause', [
+    v.answer ? `Root cause: ${suspect}` : `Not named: handed to a person (${mdText(v.escalation)})`,
+    !v.answer && top && `Top suspect: ${suspect}`,
+    top && `Citations: ${top.evidence.map(mdText).join(', ') || 'none'}. Check ${top.verified ? 'passed' : 'failed'}: ${mdText(top.verify_note)}`,
+    top?.reason && `The agent's reason: ${mdText(top.reason)}`,
+    others.length && `Other suspects: ${others.map((c) => `${mdCode(c.service)} (${mdText(c.fault_type)}, ${pct(c.confidence)}, ` +
+      `citations ${c.verified ? 'passed' : 'rejected'})`).join('; ')}`,
+    v.tampering && `Possible tampering: ${Number(v.tampering.lines)} log line${v.tampering.lines === 1 ? '' : 's'} from ` +
+      `${mdNames(v.tampering.services)} told the investigator what caused the incident or what to do. Sherlog removed them before reading the logs, so they are not evidence.`,
+  ]);
+}
+
+function reportBlast({ v }) {
+  const b = v.blast;
+  if (!b) return '';
+  const victims = b.explained.filter((s) => s !== b.service);
+  return mdSection('Blast radius', [
+    mdText(blastNote(b, 'By the call graph').textContent),
+    victims.length && `Victims of ${mdCode(b.service)}: ${mdNames(victims)}. They call it, directly or indirectly.`,
+    ...Object.entries(v.why_not ?? {}).map(([service, why]) => `Why not ${mdCode(service)}: ${mdText(why)}.`),
+  ]);
+}
+
+function reportChanges({ changes }) {
+  return mdSection('What changed?', (changes?.deploys ?? []).map((d) => `${mdDeploy(d)}, ${when(d.minutes_before_alarm)}` +
+    `${d.latest ? ', the latest deploy' : ''}: **${mdText(deployWord(d))}**. ${mdText(sentence(d.reason))}`),
+  'Recent deploys, newest first, each judged by the evidence after the verdict.');
+}
+
+function reportProof({ v, real, truth, duel }) {
+  const ai = truth && (truth.ai_answer ? (truth.ai_answer === truth.root ? 'right' : 'wrong') : 'handed to a person');
+  return mdSection('Proof', [
+    v.rollback && mdText(rollbackNote(v.rollback).textContent),
+    real && `Rolled back ${mdCode(real.service)} on the real system: the outage ${real.proves ? 'stopped' : `kept going. Still alarming: ${mdNames(real.still_alarming)}`}.`,
+    truth && `Known culprit, injected on purpose: ${mdCode(truth.root)} (${mdText(truth.fault)})` +
+      `${truth.decoy ? `, with ${mdCode(truth.decoy)} as the decoy` : ''}. Sherlog's answer was ${ai}.`,
+    duel && `Moriarty duel: ${duel.sherlog_won ? 'Sherlog won' : 'Moriarty won'}. So far Sherlog ${Number(duel.score.sherlog)}, Moriarty ${Number(duel.score.moriarty)}.`,
+  ], v.rollback || real ? 'The citation check shows each cited call saw the service abnormal, which a victim passes too; the rollback is the proof.' : '');
+}
+
+function reportFollowUps({ v, changes }) {
+  const back = changes?.deploys.find((d) => d.status === 'rollback');
+  const open = changes?.deploys.filter((d) => d.status === 'open') ?? [];
+  const unexplained = v.blast?.unexplained ?? [];
+  const top = v.causes[0];
+  return mdSection('Follow-ups', [
+    back ? `Roll back ${mdDeploy(back)} (if not done)` : v.answer && `Roll back or fix ${mdCode(v.answer)} (if not done)`,
+    !v.answer && `Find the cause${top ? `, starting with ${mdCode(top.service)}` : ''}`,
+    ...open.map((d) => `Look at ${mdDeploy(d)}: the evidence leaves it open`),
+    unexplained.length && `Find out why ${mdNames(unexplained)} ${unexplained.length === 1 ? 'was' : 'were'} abnormal too`,
+    'Add an alert or a test that would catch this sooner',
+  ].map((item) => item && `[ ] ${item}`), 'Suggestions only, for the team to edit: give each an owner and a date.');
+}
+
+/** Copy report: the Markdown on the clipboard, the old way if the browser has no clipboard API or refuses it. */
+async function copyReport(e) {
+  const button = e.currentTarget;  // gone once the copy is awaited
+  const text = incidentReport(state);
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    if (!copyByHand(text)) return setStatus('Could not copy the report. Download it instead.', 'bad');
+  }
+  button.textContent = 'COPIED';
+  setTimeout(() => { button.textContent = 'COPY REPORT'; }, COPIED_MS);
+  setStatus('Copied the incident report, as Markdown.', 'ok');
+}
+
+/** Copy through a hidden text box, where the clipboard API is missing (an http page) or not allowed. */
+function copyByHand(text) {
+  const focused = document.activeElement;
+  const box = el('textarea', { class: 'sr-only', style: 'position: fixed; top: 0', readonly: '', 'aria-hidden': 'true', tabindex: -1 });
+  box.value = text;
+  document.body.append(box);
+  box.select();
+  let copied = false;
+  try { copied = document.execCommand('copy'); } catch { /* not copied: the caller says so */ }
+  box.remove();
+  focused?.focus({ preventScroll: true });
+  return copied;
+}
+
+/** Download .md: the same Markdown as a file named for when the run began. */
+function downloadReport() {
+  const name = `sherlog-incident-${state.at.toISOString().slice(0, 19).replace(/:/g, '-')}.md`;
+  const url = URL.createObjectURL(new Blob([incidentReport(state)], { type: 'text/markdown;charset=utf-8' }));
+  const link = el('a', { href: url, download: name });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), BLOB_KEEP_MS);
+  setStatus(`Downloaded the incident report: ${name}.`, 'ok');
+}
+
 // ---- running an outage ----------------------------------------------------------------
 
 async function handle(ev) {
+  if (REPORTED.has(ev.type)) state = { ...state, events: [...state.events, ev] };
   switch (ev.type) {
     case 'telemetry': await playIncident(ev); break;
     case 'tool': logTool(ev); break;
@@ -1401,10 +1597,11 @@ function renderDuel(d) {
   enter([box], { duration: 600, easing: 'spring', y: 8, scale: .98 });
 }
 
-function begin(message, investigator) {
+/** A run starts; `where` names it in the incident report's title line. */
+function begin(message, investigator, where) {
   started = true;
   $('#start').hidden = true;
-  state = { ...freshState(), running: true, investigator };
+  state = { ...freshState(), running: true, investigator, where };
   fastForward = false;
   seenPills = new Set();
   setAgent(watching());
@@ -1470,8 +1667,8 @@ async function refusal(res) {
 
 /** A live investigation: POST `body` to `url`, then stream its events into the flight log and the verdict, over the
     services `shows` names once the server has accepted the request. */
-async function runStream(url, body, message, doneMessage, shows = shopGraph) {
-  begin(message, shortModel(pick.model === 'auto' ? 'haiku' : pick.model));
+async function runStream(url, body, message, doneMessage, shows = shopGraph, where = 'simulated shop') {
+  begin(message, shortModel(pick.model === 'auto' ? 'haiku' : pick.model), where);
   try {
     const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     if (!res.ok) throw new Error(await refusal(res));
@@ -1545,7 +1742,7 @@ async function pollAgent(lab) {
     the agent investigate and roll its answer back for real, then judge whether the outage stopped. */
 async function runReal(moriarty = false) {
   begin(moriarty ? 'Moriarty is choosing what to break, and how to hide it…' : `Breaking ${realPick} on a real system with ${pick.fault}…`,
-    shortModel(pick.model === 'auto' ? 'haiku' : pick.model));
+    shortModel(pick.model === 'auto' ? 'haiku' : pick.model), moriarty ? 'real lab, Moriarty duel' : 'real lab');
   try {
     await handle({ type: 'lab', phase: 'starting' });
     const res = moriarty
@@ -1580,7 +1777,7 @@ async function runReplay(id) {
   if (!chosen) return;
   for (const grid of document.querySelectorAll('#replayPanel [role="group"]')) press(grid, String(chosen));
   const { label = `#${chosen}`, model } = replays.get(chosen) ?? {};
-  begin(`Replaying recorded outage ${label}…`, shortModel(model));
+  begin(`Replaying recorded outage ${label}…`, shortModel(model), `replay ${label}${label === `#${chosen}` ? '' : ` (#${chosen})`}`);
   try {
     const events = await getJSON(`/api/replays/${encodeURIComponent(chosen)}`);
     useGraph(shopGraph());  // every recording is of the shop
@@ -1704,7 +1901,7 @@ const runUpload = () => {
   let incident;
   try { incident = readIncident(); } catch (err) { setStatus(err.message, 'bad'); return; }
   runStream('/api/investigate', { incident, model: pick.model }, 'Sending your telemetry to the agent…',
-    'Done. Nobody knows the true culprit of uploaded telemetry, so there is no scoreboard.', () => graphOf(incident));
+    'Done. Nobody knows the true culprit of uploaded telemetry, so there is no scoreboard.', () => graphOf(incident), 'your data');
 };
 
 // ---- stats and evidence -----------------------------------------------------------------
