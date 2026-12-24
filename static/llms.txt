@@ -52,6 +52,7 @@ Each page is the repository's markdown (docs/*.md, and the README's "How it work
 - `GET /api/replays/{number}`: one recorded investigation's events, as a live run streams them
 - `GET /api/sample-incident?graph=shop|custom`: a sample upload, culprit removed
 - `POST /api/triage`: the no-AI checks on an upload: alarm, z-score and robust rankings, blast radius
+- `POST /api/shield/check`: one log line through the shield, as with every line Sherlog reads: whether it is removed and why, each reading of it checked (encodings, look-alike letters and leetspeak undone), and what the investigator gets instead; no AI
 - `POST /api/investigate`: the agent on an upload, as server-sent events (live, rate limited)
 - `POST /api/break`: break a service in a fresh simulated shop and stream the investigation (live, rate limited)
 - `POST /api/chaos`: start a real running system (eight processes in a Vercel Sandbox) with a fault in one service; returns a signed lab token (live, rate limited, off unless the server enables it)

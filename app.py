@@ -684,6 +684,26 @@ async def triage(request: Request) -> dict:
     return byo.triage(byo.to_incident(await _read_capped(request, byo.IncidentDoc)))
 
 
+SHIELD_LINE_CHARS = 2000  # a long log line; an uploaded one is capped at byo.MAX_LOG_CHARS
+
+
+class ShieldCheck(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    line: str = Field(min_length=1, max_length=SHIELD_LINE_CHARS)
+
+
+@app.post("/api/shield/check")
+async def shield_check(request: Request) -> dict:
+    """What Sherlog does with one log line, as with every line it reads (byo._log_line): whether the shield removes
+    it and why, each reading of it the shield checked (encodings, look-alike letters and leetspeak undone), and what
+    the investigator gets instead. Plain code with no AI, so no limit beyond the size cap."""
+    text = shield.plain((await _read_capped(request, ShieldCheck)).line)
+    why = shield.reason(text)
+    readings = list(dict.fromkeys(shield.views(text)[1].split(" ¦ ")))  # views joins its readings with " ¦ "
+    return {"removed": why is not None, "reason": why, "readings": readings,
+            "investigator_sees": shield.MARK if why else text}
+
+
 @app.post("/api/investigate")
 async def investigate_upload(request: Request) -> StreamingResponse:
     """The agent on uploaded telemetry: the same events as /api/break, minus the truth nobody knows."""
