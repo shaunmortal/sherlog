@@ -7,7 +7,7 @@
   </a>
 </h1>
 
-<p align="center"><b>When an app breaks, Sherlog finds the culprit, and proves it by undoing it.</b></p>
+<p align="center"><b>When an app breaks, Sherlog finds the culprit, checks the evidence in code, and in a live lab proves it by undoing it.</b></p>
 
 **Who it helps.** When a shopping, banking or delivery app goes down, every customer waits while one person on call
 guesses which of the dozens of services behind it broke. The loudest one is often only a victim: in 252 benchmark
@@ -24,7 +24,8 @@ not sure, it says so and leaves the call to them.
 **What is new.** Most root-cause tools, including every published method we re-ran, stop at a ranked list and
 leave a person to trust it. Sherlog treats its answer as a claim to test: code checks its evidence, an AI adversary
 (Moriarty) designs outages to fool it, the answer is undone in the lab to see whether the outage stops, and below 80%
-confidence it hands the case to a person (when it did answer, it was right 97% of the time).
+confidence it hands the case to a person (when it did answer, it was right 97% of the time). What the AI adds is
+measured: 92% against 83% for our own no-AI rule on the same 252 held-out outages (p = 3.0e-6).
 
 | | |
 |---|---|
