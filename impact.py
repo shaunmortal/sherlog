@@ -51,12 +51,17 @@ def _entry(inc: sim.Incident, service: str) -> dict:
             "error_rate_before": errors[0], "error_rate_now": errors[1],
             "latency_before_ms": latency[0], "latency_now_ms": latency[1],
             "since_minutes_before_alarm": None if since is None else
-            round((inc.alarm - since) * sim.TICK_SECONDS / 60, 1)}
+            round((inc.alarm - since) * sim.TICK_SECONDS / 60, 2)}
 
 
 def _one_in(rate: float) -> str:
     """An error rate as a person says it: "1 in 30", or "none"."""
     return "none" if rate <= 0 else f"1 in {round(1 / rate)}"
+
+
+def _before_alarm(minutes: float) -> str:
+    """'10 s before the alarm' under a minute, else as What changed says it: '4 min before the alarm'."""
+    return f"{round(minutes * 60)} s before the alarm" if 0 < minutes < 1 else changes.when(round(minutes, 1))
 
 
 def _how(e: dict) -> str:
@@ -70,7 +75,7 @@ def _how(e: dict) -> str:
         before, now = e["latency_before_ms"], e["latency_now_ms"]
         said.append(f"requests are {now / before:.1f}× slower ({before:.0f} ms → {now:.0f} ms)")
     m = e["since_minutes_before_alarm"]
-    since = "" if m is None else f", since {'the alarm' if m == 0 else changes.when(m)}"
+    since = "" if m is None else f", since {'the alarm' if m == 0 else _before_alarm(m)}"
     return " and ".join(said) + since
 
 

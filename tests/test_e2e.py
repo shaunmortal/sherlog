@@ -310,7 +310,7 @@ def test_the_incident_report_names_the_culprit_what_changed_and_the_rollback_tes
     assert title.startswith("# Incident: `frontend` · ") and title.endswith(" · replay H1 (#133)")
     # who feels it, right after the summary: frontend itself fails, so customers do
     assert report.index("## Summary") < report.index("## Impact") < report.index("## Timeline")
-    assert ("- Customers feel it: on frontend, about 1 in 3 requests fail (was 1 in 108), since 0.2 min before the "
+    assert ("- Customers feel it: on frontend, about 1 in 3 requests fail (was 1 in 108), since 10 s before the "
             "alarm.") in report
     assert "- The top suspect, frontend, is itself a service customers use." in report
     for row in ("- `catalog` `v4.19.3`, 0.9 min before the alarm, the latest deploy: **cleared**.",

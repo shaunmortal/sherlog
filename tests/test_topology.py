@@ -239,7 +239,7 @@ def test_investigate_route_streams_the_agent_on_an_upload_with_its_own_graph(liv
     assert felt["type"] == "impact" and felt["felt"] and felt["share"] is None
     assert felt["path"] == ["gateway", "orders", "inventory"] and [e["service"] for e in felt["entries"]] == ["gateway"]
     assert felt["summary"] == ("Customers feel it: on gateway, requests are 6.0× slower (80 ms → 480 ms), since "
-                               "0.2 min before the alarm.")
+                               "10 s before the alarm.")
 
 
 def test_the_custom_graph_sample_is_a_valid_upload_whose_rankings_need_the_graph():

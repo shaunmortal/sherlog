@@ -27,7 +27,7 @@ def test_customers_feel_an_errors_fault_as_one_request_in_n_failing_since_it_beg
     said = _said("catalog", "errors", 7)
     assert said["felt"] and said["hop"] is None and [e["service"] for e in said["entries"]] == ["frontend"]
     assert said["summary"] == ("Customers feel it: on frontend, about 1 in 3 requests fail (was 1 in 109), since "
-                               "0.2 min before the alarm.")
+                               "10 s before the alarm.")
     frontend = said["entries"][0]
     assert frontend["abnormal"] == ["error_rate"] and frontend["error_rate_now"] == 0.3435
     # traceable: the healthy baseline's mean, and the mean over the window the agent saw
@@ -36,14 +36,14 @@ def test_customers_feel_an_errors_fault_as_one_request_in_n_failing_since_it_beg
     assert frontend["error_rate_before"] == round(inc.stats[("frontend", "error_rate")][0], 4)
     seen = [inc.series["frontend"]["error_rate"][t] for t in window]
     assert frontend["error_rate_now"] == round(sum(seen) / len(seen), 4)
-    assert frontend["since_minutes_before_alarm"] == round((inc.alarm - inc.onset) * sim.TICK_SECONDS / 60, 1)
+    assert frontend["since_minutes_before_alarm"] == round((inc.alarm - inc.onset) * sim.TICK_SECONDS / 60, 2)
 
 
 def test_customers_feel_a_latency_fault_as_pages_so_many_times_slower():
     said = _said("db", "latency", 1234)
     assert said["felt"] and said["entries"][0]["abnormal"] == ["latency_ms"]
     assert said["summary"] == ("Customers feel it: on frontend, requests are 6.1× slower (100 ms → 609 ms), since "
-                               "0.2 min before the alarm.")
+                               "10 s before the alarm.")
 
 
 def test_a_fault_behind_checkout_is_not_felt_by_most_and_the_path_says_how_many_page_views_reach_it():
@@ -54,7 +54,7 @@ def test_a_fault_behind_checkout_is_not_felt_by_most_and_the_path_says_how_many_
     assert said["hop"]["service"] == "checkout" and said["hop"]["abnormal"] == ["error_rate"]
     assert said["summary"] == ("Most customers do not feel it yet: frontend's latency and error rate are normal; "
                                "those who reach checkout do, where about 1 in 4 requests fail (was 1 in 63), since "
-                               "0.2 min before the alarm.")
+                               "10 s before the alarm.")
 
 
 def test_when_nothing_on_the_way_is_slow_or_failing_customers_do_not_feel_it_yet():
@@ -115,9 +115,9 @@ def test_the_event_follows_the_verdict_and_a_failing_check_never_breaks_the_stre
 def test_a_recorded_replay_says_who_feels_it_right_after_its_verdict():
     api_ = TestClient(app.app)
     for number, summary in (
-            (41, "Customers feel it: on frontend, requests are 2.6× slower (102 ms → 262 ms), since 0.2 min before "
+            (41, "Customers feel it: on frontend, requests are 2.6× slower (102 ms → 262 ms), since 10 s before "
                  "the alarm."),
-            (133, "Customers feel it: on frontend, about 1 in 3 requests fail (was 1 in 108), since 0.2 min before "
+            (133, "Customers feel it: on frontend, about 1 in 3 requests fail (was 1 in 108), since 10 s before "
                   "the alarm.")):
         events = api_.get(f"/api/replays/{number}").json()
         kinds = [e["type"] for e in events]
@@ -146,7 +146,7 @@ def test_an_alert_keeps_who_feels_it_and_shows_it_in_slack_and_on_its_incident_p
     monkeypatch.setattr(history, "connect", lambda: store)
     posted = _alert_run(api, monkeypatch, lambda *_: ())
     # the sample's cache breaks; frontend reaches it through cart
-    line = ("Customers feel it: on frontend, requests are 2.5× slower (110 ms → 270 ms), since 0.1 min before the "
+    line = ("Customers feel it: on frontend, requests are 2.5× slower (110 ms → 270 ms), since 5 s before the "
             "alarm. Path: frontend → cart → cache. 3 in 10 page views go through cart.")
     assert f"_Who feels it:_ {line}" in _texts(posted[0])
     kept = history.get(store, store.conn.execute("SELECT id FROM sherlog_incidents").fetchone()[0])["verdict"]
