@@ -17,7 +17,8 @@ charts.
 
 **What it gives them.** A Claude agent investigates with read-only tools and must cite the tool calls behind every
 suspect; plain code checks them. Then the answer is **rolled back to see whether the outage stops**. The person on
-call gets the cause, the deploy to roll back, a Slack report and an incident report ready to paste. When Sherlog is
+call gets the cause, whether customers feel it and since when, the deploy to roll back, a Slack report and an
+incident report ready to paste. When Sherlog is
 not sure, it says so and leaves the call to them.
 
 | | |
@@ -58,7 +59,7 @@ not sure, it says so and leaves the call to them.
 | Area | In short | Check it |
 |---|---|---|
 | **Innovation** | An AI answer must prove itself: checked citations, then a rollback that has to stop the outage. A villain AI, **Moriarty**, designs outages with decoys to fool it. **What changed?** clears or flags every recent deploy from the evidence, so the last deploy is checked, not blamed | [How it works](#how-it-works) · [a caught wrong answer](https://sherlog-jade.vercel.app/console#replay/177) |
-| **Real-world impact** | For the one person on call when an app is down: a checked cause, the deploy to roll back, a Slack report and an incident report. Ahead of published methods on four public benchmarks; on two companies' production data, within 7 points of methods trained on their labelled faults. Runs on your Prometheus, Alertmanager and Slack, and inside Jira | [Results](#results) · [In Jira](#in-jira) |
+| **Real-world impact** | For the one person on call when an app is down: a checked cause, whether customers feel it and since when, the deploy to roll back, a Slack report and an incident report. Ahead of published methods on four public benchmarks; on two companies' production data, within 7 points of methods trained on their labelled faults. Runs on your Prometheus, Alertmanager and Slack, and inside Jira | [Results](#results) · [In Jira](#in-jira) |
 | **Responsible AI** | Read-only tools. It answers only at 80% confidence or more with checked citations, otherwise a person decides. When it answered on its own, it was right 97% of the time (208 of 214) | [Limitations](#limitations) · [try to fool it](https://sherlog-jade.vercel.app/console#shield) |
 | **Technical** | Live site, a chaos lab on Vercel Sandbox, 2,038 tests, and every number recomputed from committed records with no API key | [Live site](https://sherlog-jade.vercel.app) · [Reproduce](#reproduce) |
 | **User experience** | Guess which service broke, then watch the agent investigate and roll back. WCAG 2.2 AA, 0 axe-core violations, keyboard and screen reader | [Story page](https://sherlog-jade.vercel.app) · [Accessibility](docs/quality.md#accessibility) |
