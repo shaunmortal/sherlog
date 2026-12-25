@@ -311,7 +311,7 @@
   .note a { color: var(--text); text-decoration: underline 2px var(--accent); text-underline-offset: 4px; }
   .source { margin: 14px 0 0; font: 13px/1.6 var(--mono); color: var(--muted); }
   .source a { color: var(--text); text-decoration: underline 1px var(--accent); text-underline-offset: 4px; }
-  /* the controlled benchmark, under the real outages */
+  /* the controlled benchmark, under the benchmark outages */
   .controlled { margin-top: 14vh; }
   .controlled h3 { margin: 0 0 20px; max-width: 22ch; font: 400 clamp(34px, 4.4vw, 68px)/1 var(--sans); letter-spacing: -.04em; }
   .controlled > .sub { max-width: 62ch; margin-bottom: 40px; }
@@ -379,7 +379,7 @@
             <a class="pbtn dark" href="/console#replay/41"><span class="roll" data-text="Watch it solve an outage, 11 s"><span>Watch it solve an outage, 11 s</span></span><span class="dot"></span></a>
             <a class="pbtn light" href="/console#real"><span class="dot"></span><span class="roll" data-text="Break a real system"><span>Break a real system</span></span></a>
           </div>
-          <p class="fine hero-proof">On 252 real outages, the true cause ranked first in 92%. The best published method we re-ran: 81%. Our own rule with no AI: 83%.</p>
+          <p class="fine hero-proof">On 252 benchmark outages, the true cause ranked first in 92%. The best published method we re-ran: 81%. Our own rule with no AI: 83%.</p>
           <p class="hero-alt"><a href="/console#replay/177">Or watch a confident wrong answer get caught <span aria-hidden="true">→</span></a></p>
         </div>
       </div>
@@ -412,7 +412,7 @@
       <p class="eyebrow"><span class="dot"></span><span class="num">01</span> The problem</p>
       <div class="head2">
         <h2>One broken service. A wall of red.</h2>
-        <p class="sub">A recorded outage from the simulated shop: the latency of all eleven services, up to the moment the alarm called the agent. Several look broken. Only one of them is. Which? The loudest is often only a victim: in 252 real outages, the most abnormal service was not the cause about 1 time in 5.</p>
+        <p class="sub">A recorded outage from the simulated shop: the latency of all eleven services, up to the moment the alarm called the agent. Several look broken. Only one of them is. Which? The loudest is often only a victim: in 252 benchmark outages, the most abnormal service was not the cause about 1 time in 5.</p>
         <!-- 1 - the z-score ranking's AC@1 in runs/real-benchmark/results.json (55 of 252 test cases) -->
       </div>
       <div class="cards" id="cards"></div>
@@ -458,7 +458,7 @@
     <div class="wrap">
       <p class="eyebrow"><span class="dot"></span><span class="num">03</span> Results</p>
       <div class="head2">
-        <h2>Tested on <span class="realN">252</span> real outages.</h2>
+        <h2>Tested on <span class="realN">252</span> benchmark outages.</h2>
         <p class="sub">Three real microservice systems (12, 15 and 68 services), each broken on purpose in a public benchmark and scored by its own evaluator. The best published methods were re-run on the same cases.</p>
       </div>
       <div class="bigstats" id="realStats"></div>
@@ -522,7 +522,7 @@
   </div>
   <div class="wrap">
     <span>Built from scratch · Claude Haiku, Sonnet and Opus 5.5 · MIT</span>
-    <span>Tested on 252 real outages of a public benchmark and 176 simulated ones.</span>
+    <span>Tested on 252 outages of a public benchmark and 176 simulated ones.</span>
   </div>
 </footer>
 
@@ -908,7 +908,7 @@ function buildStory() {
 
 // ---- 03 / 04: the numbers -----------------------------------------------------------------
 
-// the real outages, as the README's table orders them: [key in META.real_benchmark.methods, label, detail, tone]
+// the benchmark outages, as the README's table orders them: [key in META.real_benchmark.methods, label, detail, tone]
 const REAL_ROWS = [
   ['auto', 'Sherlog · auto', 'Claude Haiku first, Claude Opus when needed', 'accent'],
   ['graph', "Sherlog's call-graph rule", 'no AI, the same inputs', 'muted'],
@@ -934,7 +934,7 @@ function buildReal() {
   const m = r.methods, vs = r.auto_vs.nsigma, rule = r.auto_vs.graph;
   for (const n of document.querySelectorAll('.realN')) n.textContent = r.cases;
   statBoxes($('#realStats'), [
-    [m.auto['AC@1'], pct, `ranked the root cause first on ${r.cases} real outages · the best published methods: ` +
+    [m.auto['AC@1'], pct, `ranked the root cause first on ${r.cases} benchmark outages · the best published methods: ` +
       `${pct(Math.min(m.nsigma['AC@1'], m.mmnsigma['AC@1'])).slice(0, -1)}–${pct(Math.max(m.nsigma['AC@1'], m.mmnsigma['AC@1']))}`],
     [vs.only_first_right, (v) => `${Math.round(v)} vs ${vs.only_second_right}`,
       `outages only Sherlog got right, vs only n-sigma, case by case · exact McNemar p = ${sci(vs.mcnemar_p)}`],

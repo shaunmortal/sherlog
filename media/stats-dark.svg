@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="510" viewBox="0 0 1280 510" font-family="system-ui, sans-serif" role="img" aria-labelledby="t d">
 <title id="t">Sherlog in numbers</title>
-<desc id="d">Sherlog in numbers. On 252 real outages of a public benchmark, Sherlog ranked the root cause first in 92%, against 80% to 81% for the best published methods re-run on the same cases; case by case against n-sigma, 40 to 9, p = 9.3e-6. Ranked first: Sherlog auto route 92%, Sherlog call-graph rule with no AI 83%, multi-source n-sigma 81%, n-sigma 80%, BARO 29%. On the same inputs without the AI, 83%. Median cost $0.0024 per real outage, $8.01 for all 252. Controlled benchmark, hard mode with a decoy: the Opus agent gave 0 wrong answers and named the cause first in 43 of 44.</desc>
+<desc id="d">Sherlog in numbers. On 252 outages of a public benchmark, Sherlog ranked the root cause first in 92%, against 80% to 81% for the best published methods re-run on the same cases; case by case against n-sigma, 40 to 9, p = 9.3e-6. Ranked first: Sherlog auto route 92%, Sherlog call-graph rule with no AI 83%, multi-source n-sigma 81%, n-sigma 80%, BARO 29%. On the same inputs without the AI, 83%. Median cost $0.0024 per outage, $8.01 for all 252. Controlled benchmark, hard mode with a decoy: the Opus agent gave 0 wrong answers and named the cause first in 43 of 44.</desc>
 <rect width="1280" height="510" rx="28" fill="#0b0c10"/>
 <rect x=".5" y=".5" width="1279" height="509" rx="27.5" fill="none" stroke="#22252f"/>
 <rect x="20.5" y="20.5" width="1239.0" height="261.0" rx="18" fill="#12141b" stroke="#22252f"/>
-<text x="52.0" y="64.0" font-size="14" font-weight="600" letter-spacing="1.4" fill="#9599a8">252 REAL OUTAGES · A PUBLIC BENCHMARK</text>
+<text x="52.0" y="64.0" font-size="14" font-weight="600" letter-spacing="1.4" fill="#9599a8">252 OUTAGES · A PUBLIC BENCHMARK</text>
 <text x="48.0" y="166.0" font-size="112" letter-spacing="-4.5" fill="#f0f1fa">92%</text>
 <text x="52.0" y="206.0" font-size="22" font-weight="600" fill="#f0f1fa">root cause ranked first</text>
 <text x="52.0" y="236.0" font-size="18" fill="#9599a8">best published methods, same cases: 80–81%</text>
@@ -37,7 +37,7 @@
 <rect x="437.8" y="294.5" width="404.3" height="195.0" rx="18" fill="#12141b" stroke="#22252f"/>
 <text x="465.3" y="334.0" font-size="14" font-weight="600" letter-spacing="1.4" fill="#9599a8">COST</text>
 <text x="462.3" y="402.0" font-size="60" letter-spacing="-2.4" fill="#f0f1fa">$0.0024</text>
-<text x="465.3" y="440.0" font-size="19" font-weight="600" fill="#f0f1fa">Median per real outage</text>
+<text x="465.3" y="440.0" font-size="19" font-weight="600" fill="#f0f1fa">Median per outage</text>
 <text x="465.3" y="467.0" font-size="16" fill="#9599a8">$8.01 for all 252</text>
 <rect x="855.2" y="294.5" width="404.3" height="195.0" rx="18" fill="#12141b" stroke="#22252f"/>
 <text x="882.7" y="334.0" font-size="14" font-weight="600" letter-spacing="1.4" fill="#9599a8">CONTROLLED BENCHMARK · DECOY</text>

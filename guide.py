@@ -31,8 +31,8 @@ DOCS = (
     Doc("how-it-works", "README.md", "How it works",
         "The pipeline: a no-AI alarm, a Claude agent with read-only tools, a verifier that checks every call it cites, "
         "the 80% rule, the blast-radius check and the rollback replay.", section="How it works"),
-    Doc("real-benchmark", "docs/real-benchmark.md", "Real outages",
-        "252 held-out real outages of a public benchmark: the protocol, every table and the published baselines "
+    Doc("real-benchmark", "docs/real-benchmark.md", "Benchmark outages",
+        "252 held-out outages of a public benchmark: the protocol, every table and the published baselines "
         "re-run on the same cases."),
     Doc("real-company-data", "docs/real-company-data.md", "Real companies' data",
         "An ISP's and a bank's production telemetry with faults their engineers injected: Sherlog against the no-AI "

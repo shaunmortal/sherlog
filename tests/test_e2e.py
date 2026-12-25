@@ -246,7 +246,7 @@ def test_a_keyboard_triage_keeps_focus_on_its_button(page, errors):
 
 def test_the_header_link_opens_the_real_outages_first_in_the_evidence_view(page, errors):
     page.goto(f"{URL}/console", wait_until="networkidle")  # the link listens once the console has its data
-    page.get_by_role("link", name="also tested on 252 real outages").click()
+    page.get_by_role("link", name="also tested on 252 benchmark outages").click()
     sync_api.expect(page.get_by_role("tab", name="EVIDENCE")).to_have_attribute("aria-selected", "true")
     sync_api.expect(page.locator("#h-real")).to_be_focused()
     sync_api.expect(page.locator("#evReal tbody tr").first).to_contain_text("92% [88–95]")

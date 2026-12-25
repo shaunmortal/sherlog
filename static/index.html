@@ -352,7 +352,7 @@
   </a>
   <div class="meta">
     <!-- the text the console shows once the shop has loaded, so the bar does not rewrap then -->
-    <div><span>SYSTEM</span><b id="metaSystem">Simulated shop · 11 services</b><a class="meta-link" id="realLink" href="#evidence">also tested on 252 real outages <span aria-hidden="true">→</span></a></div>
+    <div><span>SYSTEM</span><b id="metaSystem">Simulated shop · 11 services</b><a class="meta-link" id="realLink" href="#evidence">also tested on 252 benchmark outages <span aria-hidden="true">→</span></a></div>
     <div><span>MODEL</span><b id="metaModel">claude-haiku-5-5 → claude-opus-5-5</b></div>
     <div><span>SOURCES</span>metrics · logs · call graph</div>
     <div><span>MODE</span><b id="metaMode">…</b></div>
@@ -468,9 +468,9 @@
 
     <!-- the text the strip shows once /api/meta has loaded (renderStats), so nothing moves or flickers then -->
     <div class="stats">
-      <div class="stat"><p class="label">Real outages · cause first</p><div class="big" id="statReal">92%</div><div class="small" id="statRealSub">252 outages it was not tuned on<br>on 3 real systems<br>no AI, same data: 83%</div></div>
+      <div class="stat"><p class="label">Benchmark · cause first</p><div class="big" id="statReal">92%</div><div class="small" id="statRealSub">252 outages it was not tuned on<br>on 3 real systems<br>no AI, same data: 83%</div></div>
       <div class="stat"><p class="label">Best published method</p><div class="big" id="statPublished">81%</div><div class="small" id="statPublishedSub">the best of six we re-ran<br>case by case, Sherlog<br>leads 39 to 10</div></div>
-      <div class="stat"><p class="label">Cost per real outage</p><div class="big" id="statCost">$0.0024</div><div class="small" id="statCostSub">median, cheap model first<br>$8.01 for all 252</div></div>
+      <div class="stat"><p class="label">Cost per outage</p><div class="big" id="statCost">$0.0024</div><div class="small" id="statCostSub">median, cheap model first<br>$8.01 for all 252</div></div>
     </div>
     <p class="note" id="statNote">Three real microservice systems (12, 15 and 68 services), each fault injected on purpose; every method ran on the same cases. Details and the simulated benchmark under Evidence.</p>
 
@@ -502,7 +502,7 @@
 
 <div class="evidence" id="evidence" role="tabpanel" aria-labelledby="tab-evidence" hidden>
   <h2 class="ev-title">How well does the agent work?</h2>
-  <h2 class="part" id="h-real" tabindex="-1">On <span class="realN">252</span> real outages · a public benchmark</h2>
+  <h2 class="part" id="h-real" tabindex="-1">On <span class="realN">252</span> outages · a public benchmark</h2>
   <p>Three real microservice systems (12, 15 and 68 services), each broken on purpose and scored by the benchmark's own evaluator. The best published methods were re-run on the same cases with the benchmark's own runner. Ranked first: the root-cause service is the method's first suspect.</p>
   <div class="table-wrap" id="evReal" role="region" tabindex="0" aria-labelledby="h-real"></div>
   <p id="evRealTest" class="ev-gap"></p>
@@ -2001,7 +2001,7 @@ const withCI = (share, ci) => (ci ? `${pct(share)} [${Math.round(ci[0] * 100)}�
 const pValue = (p) => (p < 0.001 ? 'p < 0.001' : `p = ${p.toFixed(3)}`);
 const wrongAnswers = (s) => Math.round(s.answered * (1 - s.right_when_answered));
 
-/** The strip leads with the public benchmark of real outages; the simulated one is under Evidence. The page's own
+/** The strip leads with the public benchmark of benchmark outages; the simulated one is under Evidence. The page's own
  * markup holds the same text for the first paint, so no count-up: tests/test_site.py keeps the two equal. */
 function renderStats(r) {
   if (!r) return;
@@ -2071,7 +2071,7 @@ function renderEvidence(ev) {
     Object.entries(agent.by_fault).map(([f, g]) => [f, g.outages, pct(g.baseline_ac1), pct(g.agent_ac1)])));
 }
 
-/** The public benchmark of real outages, first: Sherlog against its own no-AI rule and the published methods. */
+/** The public benchmark of benchmark outages, first: Sherlog against its own no-AI rule and the published methods. */
 function renderReal(r) {
   if (!r) return;
   for (const n of document.querySelectorAll('.realN')) n.textContent = r.cases;

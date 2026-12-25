@@ -416,7 +416,7 @@ REAL_AGENT = ("cases", "answered", "handed_to_human", "wrong_when_answered", "ha
 
 @lru_cache(maxsize=1)
 def _real_benchmark() -> dict:
-    """The test set of the public benchmark of real outages, from runs/real-benchmark/results.json, which
+    """The test set of the public benchmark of benchmark outages, from runs/real-benchmark/results.json, which
     scripts/benchmark/report.py recomputes from the run records with no API calls (docs/real-benchmark.md)."""
     res = json.loads(REAL_RESULTS.read_text())
     scores = ("AC@1", "AC@1_ci95", "AC@3", "Avg@5")
@@ -531,7 +531,7 @@ GUIDE = guide.build((STATIC / "guide.html").read_text(encoding="utf-8"))
 @app.get("/guide")
 @app.head("/guide", include_in_schema=False)
 def guide_index() -> HTMLResponse:
-    """The docs: how Sherlog works, the benchmarks on real outages and a real running system, the MCP connector,
+    """The docs: how Sherlog works, the benchmarks on benchmark outages and a real running system, the MCP connector,
     the upload format, open-weights models and reproducibility."""
     return HTMLResponse(GUIDE[""])
 
@@ -1374,7 +1374,7 @@ def chaos_judge(body: LabRequest, request: Request) -> dict:
 # live run, and none is limited beyond the body-size cap the upload routes have.
 
 MCP_INSTRUCTIONS = (
-    "Sherlog is an AI on-call investigator that has to prove its answer, benchmarked on 252 real outages of a "
+    "Sherlog is an AI on-call investigator that has to prove its answer, benchmarked on 252 benchmark outages of a "
     "public benchmark and on a simulated 11-service shop. These tools are free and read-only: none calls Claude or "
     "needs a key. To investigate an outage yourself, pass the same incident to every tool ({\"recorded\": 41} for a "
     "recorded outage, {\"sample\": \"shop\"} or {\"sample\": \"custom\"}, or {\"document\": ...} for your own "
@@ -1480,7 +1480,7 @@ def _benchmark_summary(_: BaseModel) -> dict:
         "normal": normal,
         "hard": {**hard, "note": "adds a decoy: a service with a harmless anomaly that starts with the fault"},
         "caveats": [
-            "Real outages: one benchmark suite of injected faults (one root cause each, at a known time) and one "
+            "Benchmark outages: one benchmark suite of injected faults (one root cause each, at a known time) and one "
             "live run per case. The cases are public, so they may be in the models' training data; "
             "docs/real-benchmark.md checks for a learned prior and finds no sign of one, though that cannot rule one "
             "out.",
@@ -1578,7 +1578,7 @@ MCP = mcp_server.Server("sherlog", _version(), MCP_INSTRUCTIONS, {
         "points at cache, the real cause."),
     "benchmark_summary": _tool(
         _NoArgs, _benchmark_summary, "Summarize the benchmark",
-        "The headline numbers. First, 252 real outages of a public benchmark (three real microservice systems): how "
+        "The headline numbers. First, 252 outages of a public benchmark (three real microservice systems): how "
         "often Sherlog and the best published baselines, re-run on the same cases, ranked the root cause first, "
         "case-by-case tests and the cost. Then, from runs/evidence.json, 132 normal and 44 hard-mode simulated "
         "outages: how often each method named the true cause first, answered alone and answered wrong, its median "
