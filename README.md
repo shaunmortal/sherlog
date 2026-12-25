@@ -61,7 +61,7 @@ not sure, it says so and leaves the call to them.
 | **Innovation** | An AI answer must prove itself: checked citations, then a rollback that has to stop the outage. A villain AI, **Moriarty**, designs outages with decoys to fool it. **What changed?** clears or flags every recent deploy from the evidence, so the last deploy is checked, not blamed | [How it works](#how-it-works) · [a caught wrong answer](https://sherlog-jade.vercel.app/console#replay/177) |
 | **Real-world impact** | For the one person on call when an app is down: a checked cause, whether customers feel it and since when, the deploy to roll back, a Slack report and an incident report. Ahead of published methods on four public benchmarks; on two companies' production data, within 7 points of methods trained on their labelled faults. Runs on your Prometheus, Alertmanager and Slack, and inside Jira | [Results](#results) · [In Jira](#in-jira) |
 | **Responsible AI** | Read-only tools. It answers only at 80% confidence or more with checked citations, otherwise a person decides. When it answered on its own, it was right 97% of the time (208 of 214) | [Limitations](#limitations) · [try to fool it](https://sherlog-jade.vercel.app/console#shield) |
-| **Technical** | Live site, a chaos lab on Vercel Sandbox, 2,038 tests, and every number recomputed from committed records with no API key | [Live site](https://sherlog-jade.vercel.app) · [Reproduce](#reproduce) |
+| **Technical** | Live site, a chaos lab on Vercel Sandbox, 2,051 tests, and every number recomputed from committed records with no API key | [Live site](https://sherlog-jade.vercel.app) · [Reproduce](#reproduce) |
 | **User experience** | Guess which service broke, then watch the agent investigate and roll back. WCAG 2.2 AA, 0 axe-core violations, keyboard and screen reader | [Story page](https://sherlog-jade.vercel.app) · [Accessibility](docs/quality.md#accessibility) |
 
 Built from scratch with Claude Code, with Claude Haiku, Sonnet and Opus 5.5 inside the product
@@ -178,7 +178,7 @@ Prometheus server.
 | 0:00–2:48 | The demo video (above) | The whole loop, and the results |
 | 2:50–3:10 | [`/console#replay/41`](https://sherlog-jade.vercel.app/console#replay/41) | Free, 11 s. The z-score ranking blames `cart`; the agent names `cache`, citations verified; rolling `cache` back clears all four broken services |
 | 3:10–3:25 | [`/console#replay/177`](https://sherlog-jade.vercel.app/console#replay/177) | A confident wrong answer (`cart`, the decoy) that the rollback does not prove |
-| 3:25–5:00 | A clone, no key | `pytest -q` (2,038 tests), then `python scripts/benchmark/report.py`: every benchmark number recomputed in about 1 s |
+| 3:25–5:00 | A clone, no key | `pytest -q` (2,051 tests), then `python scripts/benchmark/report.py`: every benchmark number recomputed in about 1 s |
 
 ## How it works
 
