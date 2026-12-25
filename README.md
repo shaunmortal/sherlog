@@ -45,8 +45,8 @@ not sure, it says so and leaves the call to them.
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2b2e3a" alt="License: MIT"></a>
 </p>
 
-<p align="center"><a href="https://youtu.be/UfL1R6MzmKQ"><picture><source media="(prefers-color-scheme: dark)" srcset="media/video-thumb-dark.jpg"><img src="media/video-thumb-light.jpg" alt="Play the demo video, 2:48. Its frame shows the shop's call graph after outage #41: the answer, cache, explains all four red services, with cart, checkout and frontend ticked." width="900"></picture></a></p>
-<p align="center"><a href="https://youtu.be/UfL1R6MzmKQ"><b>▶&nbsp;Watch the 2:48 demo</b></a></p>
+<p align="center"><a href="https://youtu.be/UjHROs42kRc"><picture><source media="(prefers-color-scheme: dark)" srcset="media/video-thumb-dark.jpg"><img src="media/video-thumb-light.jpg" alt="Play the demo video, 2:53. Its frame shows the shop's call graph after outage #41: the answer, cache, explains all four red services, with cart, checkout and frontend ticked." width="900"></picture></a></p>
+<p align="center"><a href="https://youtu.be/UjHROs42kRc"><b>▶&nbsp;Watch the 2:53 demo</b></a></p>
 
 **Contents:** [At a glance](#at-a-glance) · [Results](#results) · [A real running system](#a-real-running-system) ·
 [In Jira](#in-jira) · [Your stack](#run-it-on-your-own-stack) · [Evaluate it in 5 minutes](#evaluate-it-in-5-minutes) ·
@@ -175,7 +175,7 @@ Prometheus server.
 
 | Minute | Open | What you should see |
 |---|---|---|
-| 0:00–2:48 | The demo video (above) | The whole loop, and the results |
+| 0:00–2:53 | The demo video (above) | The whole loop, and the results |
 | 2:50–3:10 | [`/console#replay/41`](https://sherlog-jade.vercel.app/console#replay/41) | Free, 11 s. The z-score ranking blames `cart`; the agent names `cache`, citations verified; rolling `cache` back clears all four broken services |
 | 3:10–3:25 | [`/console#replay/177`](https://sherlog-jade.vercel.app/console#replay/177) | A confident wrong answer (`cart`, the decoy) that the rollback does not prove |
 | 3:25–5:00 | A clone, no key | `pytest -q` (2,051 tests), then `python scripts/benchmark/report.py`: every benchmark number recomputed in about 1 s |
