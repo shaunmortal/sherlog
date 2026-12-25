@@ -170,7 +170,7 @@ def test_investigate_streams_the_agent_on_uploaded_telemetry_with_no_truth_revea
     res = _investigate(byo.sample())
     events = [json.loads(chunk.removeprefix("data: ")) for chunk in res.text.split("\n\n") if chunk]
     kinds = [e["type"] for e in events]
-    verdict = events[-1]
+    verdict = events[kinds.index("verdict")]
     assert res.status_code == 200 and kinds[0] == "telemetry" and "truth" not in kinds
     assert verdict["type"] == "verdict" and verdict["answer"] == "cache"
     assert verdict["blast"]["unexplained"] == [] and app._runs_today["count"] == 1

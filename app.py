@@ -44,6 +44,7 @@ import fixcheck
 import guide
 import moriarty
 import history
+import impact
 import investigate
 import mcp_investigation as inquiry
 import mcp_server
@@ -339,10 +340,11 @@ def _sse(events: Iterator[dict]) -> Iterator[str]:
 
 
 def _enrich(events: Iterator[dict], inc: sim.Incident,
-            read_deploys: Callable[[], tuple[sim.Deploy, ...]] | None = None) -> Iterator[dict]:
+            read_deploys: Callable[[], tuple[sim.Deploy, ...]] | None = None, who_feels: bool = True) -> Iterator[dict]:
     """Add what the console shows but the agent never sees: the telemetry after the agent's cut-off (so the
     charts keep running while it investigates), the blast-radius and rollback checks of its answer, and after the
-    verdict, what changed: the recent deploys, the incident's own or `read_deploys()`'s, each judged (changes.py)."""
+    verdict, who feels it (impact.py, unless `who_feels` is off) and what changed: the recent deploys, the incident's
+    own or `read_deploys()`'s, each judged (changes.py)."""
     rest = {s: {m: inc.series[s][m][inc.now + 1:] for m in inc.measured[s]} for s in inc.services}
     for event in events:
         if event["type"] == "telemetry":
@@ -355,9 +357,21 @@ def _enrich(events: Iterator[dict], inc: sim.Incident,
                 checked = {**checked, "blast": investigate.blast_radius(inc, event["answer"]), **rollback,
                            "why_not": investigate.why_not(inc, event["answer"], event.get("causes") or [])}
             yield {**event, **checked}
+            yield from _who_feels_it(inc, event) if who_feels else ()
             yield from _what_changed(inc, event, read_deploys)
         else:
             yield event
+
+
+def _who_feels_it(inc: sim.Incident, verdict: dict) -> list[dict]:
+    """The "impact" event after the verdict, when the services customers use report their latency or errors. It only
+    adds to the stream: if it fails, that is logged and the stream goes on as it was."""
+    try:
+        found = impact.event(inc, verdict)
+        return [found] if found else []
+    except Exception:
+        log.exception("the who-feels-it check failed")
+        return []
 
 
 def _what_changed(inc: sim.Incident, verdict: dict,
@@ -789,7 +803,7 @@ def _investigate_outage(outage: alerts.Outage, source: connect.Source, site: str
             events = _enrich(investigate.incident_events(inc, client=_live_client(), model=investigate.AUTO), inc)
             verdict = next((e for e in events if e["type"] == "verdict"), None)
             note = None if verdict else "The investigation ended without a verdict."
-            verdict = _with_changes(inc, verdict, source, end) if verdict else None
+            verdict = _with_impact_and_changes(inc, verdict, source, end) if verdict else None
     except Exception:
         log.exception("alert investigation failed: %s", outage.key)
         note = "Reading the telemetry or the investigation failed; the server log has the details."
@@ -808,12 +822,14 @@ def _investigate_outage(outage: alerts.Outage, source: connect.Source, site: str
         log.exception("slack report failed: %s", outage.key)
 
 
-def _with_changes(inc: sim.Incident, verdict: dict, source: connect.Source, end: float) -> dict:
-    """The verdict and what changed: the team's recent deploys, read from its store after the verdict and judged
-    (changes.py), under "changes". The verdict as it was when the store names none or cannot be read (logged)."""
+def _with_impact_and_changes(inc: sim.Incident, verdict: dict, source: connect.Source, end: float) -> dict:
+    """The verdict, who feels it (impact.py) under "impact", and what changed: the team's recent deploys, read from its
+    store after the verdict and judged (changes.py), under "changes". Each is left out when there is nothing to say
+    or its check fails (logged)."""
+    felt = _who_feels_it(inc, verdict)
     found = _what_changed(inc, verdict,
                           lambda: connect.read_deploys(source, end, connect.http_fetch(source), inc.services))
-    return {**verdict, "changes": found[0]["deploys"]} if found else verdict
+    return {**verdict, **({"impact": felt[0]} if felt else {}), **({"changes": found[0]["deploys"]} if found else {})}
 
 
 def _changes_list(rows: list[dict]) -> str:
@@ -845,6 +861,7 @@ def _incident_page(record: dict, given: str, saved: bool) -> str:
             f'<link rel="stylesheet" href="/static/shared.css"></head><body><main id="main">'
             f'<h1>{esc(record["title"])}</h1><p>{head}</p>'
             f'{"<p><b>Possible tampering:</b> " + esc(shield.warning(v["tampering"])) + "</p>" if v.get("tampering") else ""}'
+            f'{"<h2>Who feels it</h2><p>" + esc(impact.text(v["impact"])) + "</p>" if v.get("impact") else ""}'
             f'{"<p>" + esc((v.get("causes") or [{}])[0].get("reason", "")) + "</p>" if v.get("causes") else ""}'
             f'{"<h2>Why not the others</h2><ul>" + why + "</ul>" if why else ""}'
             f'{_changes_list(v.get("changes") or [])}'
@@ -988,7 +1005,8 @@ def chaos_investigate(body: LabRequest, request: Request) -> Response:
 
     def investigator(inc: sim.Incident) -> Iterator[dict]:
         events = investigate.incident_events(inc, client=client, model=model)
-        return _enrich((e for e in events if e["type"] != "truth"), inc)
+        # the lab's events as they were: another app reads them
+        return _enrich((e for e in events if e["type"] != "truth"), inc, who_feels=False)
 
     events = chaoslab.investigate(_lab_backend(), claims["lab"], investigator)
     if notify.redis_configured():  # no request stays open: the investigation runs on, the browser polls its events

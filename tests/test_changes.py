@@ -141,25 +141,25 @@ def test_no_deploys_or_no_alarm_means_nothing_to_judge_and_no_event():
     assert quiet.alarm is None and quiet.deploys and changes.check(quiet, quiet.deploys, None) == []
     verdict = {"type": "verdict", "answer": None, "causes": [], "escalation": "no suspects submitted"}
     for incident in (dataclasses.replace(inc, deploys=()), quiet):
-        assert [e["type"] for e in app._enrich(iter([verdict]), incident)] == ["verdict"]
+        assert "changes" not in [e["type"] for e in app._enrich(iter([verdict]), incident)]
 
 
 def test_the_event_follows_the_verdict_and_a_failing_check_never_breaks_the_stream(monkeypatch):
     inc = sim.simulate("payment", "errors", 7)
     verdict = {"type": "verdict", "answer": "payment", "causes": [{**_top("payment"), "evidence": ["c0"]}]}
     events = list(app._enrich(iter([verdict, {"type": "truth"}]), inc))
-    assert [e["type"] for e in events] == ["verdict", "changes", "truth"]
-    assert events[1] == {"type": "changes", "alarm": inc.alarm, "began": changes.began(inc),
+    assert [e["type"] for e in events] == ["verdict", "impact", "changes", "truth"]  # who feels it: test_impact.py
+    assert events[2] == {"type": "changes", "alarm": inc.alarm, "began": changes.began(inc),
                          "deploys": changes.check(inc, inc.deploys, verdict["causes"][0])}
     monkeypatch.setattr(changes, "check", lambda *_: 1 / 0)
-    assert [e["type"] for e in app._enrich(iter([verdict, {"type": "truth"}]), inc)] == ["verdict", "truth"]
+    assert [e["type"] for e in app._enrich(iter([verdict, {"type": "truth"}]), inc)] == ["verdict", "impact", "truth"]
 
 
 def test_a_hard_replay_shows_what_changed_between_its_verdict_and_its_truth():
     number = next(n for n, r in enumerate(app._replays(), 1) if r["record"].get("hard"))
     events = app.replay(number)
     kinds = [e["type"] for e in events]
-    assert kinds[kinds.index("verdict") + 1] == "changes" and kinds[-1] == "truth"
+    assert kinds[kinds.index("verdict") + 1:-1] == ["impact", "changes"] and kinds[-1] == "truth"
     record = app._replays()[number - 1]["record"]
     latest = events[kinds.index("changes")]["deploys"][0]
     assert latest["latest"] and latest["service"] == record["truth"]["decoy"]
@@ -210,5 +210,5 @@ def test_a_job_from_the_demo_store_says_what_changed_after_its_verdict(jobs, mon
     assert started.status_code == 202, started.text
     assert set(started.json()) == {"job", "demo", "end"}  # the answer itself is as it was
     events = api.get("/api/jobs/events", params={"job": started.json()["job"], "start": 0}).json()["events"]
-    assert [e["type"] for e in events][-3:] == ["verdict", "changes", "agent_end"]
+    assert [e["type"] for e in events][-4:] == ["verdict", "impact", "changes", "agent_end"]
     assert [(d["service"], d["status"]) for d in events[-2]["deploys"]] == [(root, "rollback")]

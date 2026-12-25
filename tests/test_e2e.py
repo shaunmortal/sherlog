@@ -308,6 +308,11 @@ def test_the_incident_report_names_the_culprit_what_changed_and_the_rollback_tes
     report = Path(download.value.path()).read_text(encoding="utf-8")
     title = report.splitlines()[0]
     assert title.startswith("# Incident: `frontend` · ") and title.endswith(" · replay H1 (#133)")
+    # who feels it, right after the summary: frontend itself fails, so customers do
+    assert report.index("## Summary") < report.index("## Impact") < report.index("## Timeline")
+    assert ("- Customers feel it: on frontend, about 1 in 3 requests fail (was 1 in 108), since 0.2 min before the "
+            "alarm.") in report
+    assert "- The top suspect, frontend, is itself a service customers use." in report
     for row in ("- `catalog` `v4.19.3`, 0.9 min before the alarm, the latest deploy: **cleared**.",
                 "- `frontend` `v3.3.9`, 1.2 min before the alarm: **roll back**.",
                 "- `recommend` `v1.11.7`, 31.8 min before the alarm: **cleared**."):
@@ -347,6 +352,9 @@ def test_the_incident_report_keeps_untrusted_text_from_acting_as_markdown(page, 
          "blast": {"service": bad, "abnormal": [bad, "cart"], "explained": [bad, "cart"], "unexplained": [], "better": None},
          "rollback": {"service": bad, "alarm_after": False, "still_abnormal": [], "cleared": [bad, "cart"], "proves": True},
          "why_not": {bad: bad}, "tampering": {"lines": 2, "services": [bad]}},
+        {"type": "impact", "felt": True, "path": [bad], "share": None, "summary": bad, "path_note": bad,
+         "entries": [{"service": bad, "error_rate_before": 0.01, "error_rate_now": 0.3, "latency_before_ms": 100,
+                      "latency_now_ms": 300}], "hop": {"service": bad, "error_rate_before": 0.01, "error_rate_now": 0.3}},
         {"type": "changes", "alarm": 90, "began": 88, "deploys": [{"service": bad, "version": bad, "minutes_before_alarm": 1.2,
                                                                  "latest": True, "status": bad, "reason": bad}]},
         {"type": "truth", "root": bad, "decoy": bad, "fault": bad, "ai_answer": bad},
@@ -499,3 +507,27 @@ def test_axe_finds_no_violations_in_swagger_ui_after_trying_a_route(browser, siz
     result = page.evaluate("(tags) => axe.run(document, { runOnly: { type: 'tag', values: tags } })", AXE_TAGS)
     context.close()
     assert [(v["id"], len(v["nodes"])) for v in result["violations"]] == []
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+@pytest.mark.parametrize("size", AXE_SIZES)
+def test_who_feels_it_sits_just_above_what_changed_with_no_accessibility_violations(browser, size, scheme):
+    # H1, outage 133: frontend itself fails. The policy would block axe's script, so this context bypasses it
+    context = browser.new_context(viewport=AXE_SIZES[size], color_scheme=scheme, bypass_csp=True)
+    page, errors = context.new_page(), []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.goto(f"{URL}/console#replay/133")
+    page.get_by_role("button", name="SKIP TO VERDICT").click()
+    sync_api.expect(page.locator("#status")).to_contain_text("Done.", timeout=REPLAY_TIMEOUT_MS)
+    felt = page.locator("#verdict > .impact")
+    sync_api.expect(felt.locator("h3")).to_contain_text("Who feels it?")
+    sync_api.expect(felt.locator(".badge")).to_have_text("customers feel it")
+    sync_api.expect(felt).to_contain_text("Customers feel it: on frontend, about 1 in 3 requests fail (was 1 in 108)")
+    sync_api.expect(felt).to_contain_text("frontend · error rate 0.9% → 29.3%")
+    sync_api.expect(page.locator("#verdict > .impact + .changes")).to_have_count(1)
+    page.evaluate(SETTLED)
+    page.add_script_tag(url=AXE_URL)
+    result = page.evaluate("(tags) => axe.run('#verdict > .impact', { runOnly: { type: 'tag', values: tags } })",
+                           AXE_TAGS)
+    context.close()
+    assert [(v["id"], len(v["nodes"])) for v in result["violations"]] == [] and errors == []

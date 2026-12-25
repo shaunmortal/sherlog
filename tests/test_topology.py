@@ -230,11 +230,16 @@ def test_investigate_route_streams_the_agent_on_an_upload_with_its_own_graph(liv
     monkeypatch.setattr(inv.anthropic, "Anthropic", lambda **_: fake)
     res = _post("/api/investigate", {"incident": _doc(), "model": "haiku"})
     events = [json.loads(chunk.removeprefix("data: ")) for chunk in res.text.split("\n\n") if chunk]
-    telemetry, verdict = events[0], events[-1]
+    telemetry, verdict, felt = events[0], events[-2], events[-1]
     assert res.status_code == 200 and "truth" not in [e["type"] for e in events]
     assert set(telemetry["series"]) == set(telemetry["rest"]) == set(SERVICES)
     assert verdict["answer"] == CAUSE and verdict["blast"]["explained"] == ["gateway", "orders", "inventory"]
     assert "rollback" not in verdict
+    # who feels it: gateway, which nobody calls, through the upload's own graph; it has no call weights, so no share
+    assert felt["type"] == "impact" and felt["felt"] and felt["share"] is None
+    assert felt["path"] == ["gateway", "orders", "inventory"] and [e["service"] for e in felt["entries"]] == ["gateway"]
+    assert felt["summary"] == ("Customers feel it: on gateway, requests are 6.0× slower (80 ms → 480 ms), since "
+                               "0.2 min before the alarm.")
 
 
 def test_the_custom_graph_sample_is_a_valid_upload_whose_rankings_need_the_graph():
