@@ -9,19 +9,23 @@
 
 <p align="center"><b>When an app breaks, Sherlog finds the culprit, and proves it by undoing it.</b></p>
 
-Apps are made of small services that call each other. When one breaks, everything that depends on it turns red too.
-The loudest service is often only a victim: in 252 benchmark outages, the most abnormal service was not the cause about
-1 time in 5. Undo the wrong one and the outage goes on.
+**Who it helps.** When a shopping, banking or delivery app goes down, every customer waits while one person on call
+guesses which of the dozens of services behind it broke. The loudest one is often only a victim: in 252 benchmark
+outages, the most abnormal service was not the cause about 1 time in 5, and undoing the wrong one leaves the outage
+running. Big companies have reliability teams for this; most small teams have one tired developer and a wall of red
+charts.
 
-Sherlog sends a Claude agent to investigate with read-only tools. The agent must cite the tool calls behind every
-suspect, and plain code checks them. Then the answer is **rolled back to see whether the outage stops**. When Sherlog
-is not sure, it hands the case to a person instead of guessing.
+**What it gives them.** A Claude agent investigates with read-only tools and must cite the tool calls behind every
+suspect; plain code checks them. Then the answer is **rolled back to see whether the outage stops**. The person on
+call gets the cause, the deploy to roll back, a Slack report and an incident report ready to paste. When Sherlog is
+not sure, it says so and leaves the call to them.
 
 | | |
 |---|---|
 | **92%** | the true cause ranked first on 252 outages of a public benchmark, faults injected into running microservice systems. The best published method we re-ran gets 81% |
 | **84% · 80%** | the same on two harder Kubernetes benchmarks (OPS-Lite, RCABench). The best published numbers, computed on other inputs, are 35% and 37% |
 | **0 of 10** | wrong rollbacks that stopped the outage on a real 8-service system. The true cause stopped it 27 times in 29 |
+| **79%** | on a bank's real production faults, with no training on them. A model trained on the bank's own labelled faults gets 84% |
 | **$0.0024** | median cost per benchmark outage (mean $0.032: Claude Opus took over in 63 of 252) |
 
 **Try it:** [Break a real system](https://sherlog-jade.vercel.app/console#real) (about 2 minutes) ·
@@ -53,10 +57,10 @@ is not sure, it hands the case to a person instead of guessing.
 
 | Area | In short | Check it |
 |---|---|---|
-| **Innovation** | An AI answer must prove itself: checked citations, then a rollback that has to stop the outage. A villain AI, **Moriarty**, designs outages with decoys to fool it | [How it works](#how-it-works) · [a caught wrong answer](https://sherlog-jade.vercel.app/console#replay/177) |
-| **Real-world impact** | Ahead of published methods on four public benchmarks; on two companies' production data, within 7 points of methods trained on their labelled faults. Runs on your Prometheus, Alertmanager and Slack, and inside Jira | [Results](#results) · [In Jira](#in-jira) |
-| **Responsible AI** | Read-only tools. It answers only at 80% confidence or more with checked citations, otherwise a person decides. When it answered on its own, it was right 97% of the time (208 of 214) | [Limitations](#limitations) |
-| **Technical** | Live site, a chaos lab on Vercel Sandbox, 1,991 tests, and every number recomputed from committed records with no API key | [Live site](https://sherlog-jade.vercel.app) · [Reproduce](#reproduce) |
+| **Innovation** | An AI answer must prove itself: checked citations, then a rollback that has to stop the outage. A villain AI, **Moriarty**, designs outages with decoys to fool it. **What changed?** clears or flags every recent deploy from the evidence, so the last deploy is checked, not blamed | [How it works](#how-it-works) · [a caught wrong answer](https://sherlog-jade.vercel.app/console#replay/177) |
+| **Real-world impact** | For the one person on call when an app is down: a checked cause, the deploy to roll back, a Slack report and an incident report. Ahead of published methods on four public benchmarks; on two companies' production data, within 7 points of methods trained on their labelled faults. Runs on your Prometheus, Alertmanager and Slack, and inside Jira | [Results](#results) · [In Jira](#in-jira) |
+| **Responsible AI** | Read-only tools. It answers only at 80% confidence or more with checked citations, otherwise a person decides. When it answered on its own, it was right 97% of the time (208 of 214) | [Limitations](#limitations) · [try to fool it](https://sherlog-jade.vercel.app/console#shield) |
+| **Technical** | Live site, a chaos lab on Vercel Sandbox, 2,038 tests, and every number recomputed from committed records with no API key | [Live site](https://sherlog-jade.vercel.app) · [Reproduce](#reproduce) |
 | **User experience** | Guess which service broke, then watch the agent investigate and roll back. WCAG 2.2 AA, 0 axe-core violations, keyboard and screen reader | [Story page](https://sherlog-jade.vercel.app) · [Accessibility](docs/quality.md#accessibility) |
 
 Built from scratch with Claude Code, with Claude Haiku, Sonnet and Opus 5.5 inside the product
@@ -173,7 +177,7 @@ Prometheus server.
 | 0:00–2:48 | The demo video (above) | The whole loop, and the results |
 | 2:50–3:10 | [`/console#replay/41`](https://sherlog-jade.vercel.app/console#replay/41) | Free, 11 s. The z-score ranking blames `cart`; the agent names `cache`, citations verified; rolling `cache` back clears all four broken services |
 | 3:10–3:25 | [`/console#replay/177`](https://sherlog-jade.vercel.app/console#replay/177) | A confident wrong answer (`cart`, the decoy) that the rollback does not prove |
-| 3:25–5:00 | A clone, no key | `pytest -q` (1,991 tests), then `python scripts/benchmark/report.py`: every benchmark number recomputed in about 1 s |
+| 3:25–5:00 | A clone, no key | `pytest -q` (2,038 tests), then `python scripts/benchmark/report.py`: every benchmark number recomputed in about 1 s |
 
 ## How it works
 
